@@ -89,10 +89,8 @@
       options:{data:{full_name:String(body.full_name||"").trim(),display_name:String(body.full_name||"").trim()}}
     });
     if(error) throw error;
-    if(data.user && data.session){
-      const {error:pe}=await sb.from("profiles").upsert({id:data.user.id,display_name:String(body.full_name||"").trim(),phone:phoneE164(body.phone)},{onConflict:"id"});
-      if(pe) throw pe;
-    }
+    // The handle_new_user database trigger creates the profile from auth metadata.
+    // Do not upsert it here: profiles INSERT is intentionally restricted by RLS.
     return {created:true,session_created:!!data.session};
   }
   async function api(path,method="GET",body){
