@@ -271,8 +271,27 @@ begin
 end;
 $function$;
 
--- The former bulk-settlement RPC is retired; all new decisions use penalty cases.
-revoke all on function public.settle_user_book_fines(uuid) from public, anon, authenticated;
+-- Keep the legacy RPC compatible with older installed app versions,
+-- but do not let it clear account suspensions automatically.
+create or replace function public.settle_user_book_fines(p_user_id uuid)
+returns integer
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  n integer;
+begin
+  if not (public.is_super_admin() or public.has_permission('library.manage','update')) then
+    raise exception 'دسترسی ندارید';
+  end if;
+  update public.book_fines
+  set status='settled',settled_at=now()
+  where user_id=p_user_id and status='open';
+  get diagnostics n=row_count;
+  return n;
+end;
+$function$;
 
 revoke all on function public.admin_decide_penalty_case(uuid,text,text,timestamptz,jsonb) from public, anon;
 revoke all on function public.member_respond_penalty_case(uuid,text) from public, anon;
