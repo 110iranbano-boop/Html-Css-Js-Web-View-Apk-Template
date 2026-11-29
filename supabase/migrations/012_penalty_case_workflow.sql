@@ -41,6 +41,14 @@ begin
        and coalesce(nullif(v_item->>'points_amount','')::integer,0) <= 0 then
       raise exception 'مقدار کسر امتیاز باید بیشتر از صفر باشد';
     end if;
+    if v_item->>'settlement_type'='cash'
+       and coalesce(nullif(v_item->>'amount','')::numeric,0) <= 0 then
+      raise exception 'برای پرداخت نقدی، مبلغ معتبر وارد کنید';
+    end if;
+    if v_item->>'settlement_type'='other'
+       and nullif(trim(coalesce(v_item->>'description','')),'') is null then
+      raise exception 'برای روش دیگر، شرح آن را وارد کنید';
+    end if;
     insert into public.penalty_settlements(
       penalty_case_id,settlement_type,amount,points_amount,description,status,created_by
     ) values (
