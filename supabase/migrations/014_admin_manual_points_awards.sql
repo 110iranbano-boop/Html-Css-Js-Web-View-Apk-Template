@@ -35,7 +35,7 @@ begin
   if p_points is null or p_points <= 0 then
     raise exception 'مقدار امتیاز باید عدد صحیح مثبت باشد';
   end if;
-  if p_bucket not in ('membership', 'spendable') then
+  if p_bucket is null or p_bucket not in ('membership', 'spendable') then
     raise exception 'نوع امتیاز معتبر نیست';
   end if;
   if nullif(trim(p_description), '') is null then
