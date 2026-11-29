@@ -21,7 +21,8 @@ begin
   if not (public.is_super_admin() or public.has_permission('library.manage','update')) then
     raise exception 'دسترسی مدیریت پرونده‌های کتابخانه ندارید';
   end if;
-  if jsonb_typeof(p_settlements) <> 'array' or jsonb_array_length(p_settlements) = 0 then
+  if coalesce(jsonb_typeof(p_settlements),'') <> 'array'
+     or jsonb_array_length(coalesce(p_settlements,'[]'::jsonb)) = 0 then
     raise exception 'حداقل یک روش تسویه باید انتخاب شود';
   end if;
 
@@ -44,6 +45,14 @@ begin
     if v_item->>'settlement_type'='cash'
        and coalesce(nullif(v_item->>'amount','')::numeric,0) <= 0 then
       raise exception 'برای پرداخت نقدی، مبلغ معتبر وارد کنید';
+    end if;
+    if nullif(v_item->>'amount','') is not null
+       and (v_item->>'amount')::numeric < 0 then
+      raise exception 'مبلغ نمی‌تواند منفی باشد';
+    end if;
+    if nullif(v_item->>'points_amount','') is not null
+       and (v_item->>'points_amount')::integer < 0 then
+      raise exception 'مقدار امتیاز نمی‌تواند منفی باشد';
     end if;
     if v_item->>'settlement_type'='other'
        and nullif(trim(coalesce(v_item->>'description','')),'') is null then
