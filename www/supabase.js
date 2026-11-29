@@ -119,6 +119,15 @@
       if(reqs.error) throw reqs.error;if(loans.error) throw loans.error;
       return ok([...(reqs.data||[]).map(x=>({id:x.id,book_id:x.book_id,status:x.status==="pending"?"pending":x.status,kind:"request"})),...(loans.data||[]).map(x=>({id:x.id,book_id:x.book_id,status:"approved",book_title:x.book?.title,due_at:x.current_due_at,kind:"loan"}))]);
     }
+    if(p==="/penalty-cases/my"&&method==="GET"){
+      const {data,error}=await sb.from("penalty_cases").select("*,settlements:penalty_settlements(*)").eq("user_id",uid).order("created_at",{ascending:false});
+      if(error) throw error; return ok(data||[]);
+    }
+    m=p.match(/^\/penalty-cases\/([^/]+)\/respond$/);
+    if(m&&method==="POST"){
+      const {data,error}=await sb.rpc("member_respond_penalty_case",{p_case_id:m[1],p_member_message:String(body?.message||"")});
+      if(error) throw error; return ok({id:data});
+    }
     if(p==="/loan-requests"&&method==="POST"){
       const amount=Number(body?.proposed_amount_toman||body?.amount||0);
       const {data,error}=await sb.rpc("request_book_loan",{p_book_id:Number(body.book_id),p_amount_toman:amount});
@@ -245,13 +254,29 @@
     }
     m=p.match(/^\/admin\/loan-extensions\/([^/]+)$/);
     if(m&&method==="PUT"){const {data,error}=await sb.rpc("review_loan_extension",{p_extension_id:m[1],p_approve:body.status==="approved",p_admin_note:body.admin_note||null});if(error)throw error;return ok(data);}
-    if(p==="/admin/fines"&&method==="GET"){
-      const {data,error}=await sb.from("book_fines").select("*,loan:book_loans(book:books(title))").eq("status","open").order("fine_date",{ascending:false});if(error)throw error;
-      const ids=[...new Set((data||[]).map(x=>x.user_id))];const {data:profiles,error:pe}=ids.length?await sb.from("profiles").select("id,display_name,phone").in("id",ids):{data:[],error:null};if(pe)throw pe;const pm=Object.fromEntries((profiles||[]).map(x=>[x.id,x]));
-      return ok((data||[]).map(x=>({...x,full_name:pm[x.user_id]?.display_name||"",phone:pm[x.user_id]?.phone||"",book_title:x.loan?.book?.title||""})));
+    if(p==="/admin/penalty-cases"&&method==="GET"){
+      const {data,error}=await sb.from("penalty_cases").select("*,loan:book_loans(book:books(title)),settlements:penalty_settlements(*)").order("created_at",{ascending:false});
+      if(error)throw error;
+      const ids=[...new Set((data||[]).map(x=>x.user_id))];
+      const {data:profiles,error:pe}=ids.length?await sb.from("profiles").select("id,display_name,phone").in("id",ids):{data:[],error:null};
+      if(pe)throw pe;
+      const pm=Object.fromEntries((profiles||[]).map(x=>[x.id,x]));
+      return ok((data||[]).map(x=>({...x,full_name:pm[x.user_id]?.display_name||"عضو سیمرغ",phone:pm[x.user_id]?.phone||"",book_title:x.loan?.book?.title||""})));
     }
-    m=p.match(/^\/admin\/fines\/([^/]+)\/settle$/);
-    if(m&&method==="PUT"){const {data,error}=await sb.rpc("settle_user_book_fines",{p_user_id:m[1]});if(error)throw error;return ok({settled:data});}
+    m=p.match(/^\/admin\/penalty-cases\/([^/]+)\/decision$/);
+    if(m&&method==="POST"){
+      const {data,error}=await sb.rpc("admin_decide_penalty_case",{
+        p_case_id:m[1],p_admin_decision:body?.admin_decision||null,
+        p_admin_message:body?.admin_message||null,p_due_at:body?.due_at||null,
+        p_settlements:Array.isArray(body?.settlements)?body.settlements:[]
+      });
+      if(error)throw error;return ok({id:data});
+    }
+    m=p.match(/^\/admin\/penalty-cases\/([^/]+)\/confirm$/);
+    if(m&&method==="POST"){
+      const {data,error}=await sb.rpc("admin_confirm_penalty_case",{p_case_id:m[1],p_admin_message:body?.admin_message||null});
+      if(error)throw error;return ok({id:data});
+    }
     if(p==="/admin/book-requests"&&method==="GET"){
       const {data,error}=await sb.from("book_requests").select("*").in("request_type",["suggestion","acquisition"]).order("created_at",{ascending:false});if(error)throw error;
       const ids=[...new Set((data||[]).map(x=>x.user_id))];const {data:profiles,error:pe}=ids.length?await sb.from("profiles").select("id,display_name,phone").in("id",ids):{data:[],error:null};if(pe)throw pe;const pm=Object.fromEntries((profiles||[]).map(x=>[x.id,x]));
