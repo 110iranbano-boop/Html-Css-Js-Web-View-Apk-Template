@@ -95,6 +95,7 @@
   }
   async function api(path,method="GET",body){
     const parts=String(path).split("?"),p=parts[0],params=new URLSearchParams(parts[1]||"");
+    let m;
     const pageOffset=Math.max(0,Number(params.get("offset"))||0),pageLimit=(params.has("offset")||params.has("limit"))?Math.min(100,Math.max(1,Number(params.get("limit"))||24)):999;
     if(p==="/login"&&method==="POST") return ok(await login(body||{}));
     if(p==="/register"&&method==="POST") return ok(await register(body||{}));
@@ -225,7 +226,7 @@
       const pm=Object.fromEntries((profiles||[]).map(x=>[x.id,x]));
       return ok((data||[]).map(x=>({id:x.id,status:x.status,full_name:pm[x.user_id]?.display_name||"عضو",contact_phone:x.contact_phone||pm[x.user_id]?.phone||"",items:[{title:x.item_name_snapshot,qty:x.quantity,price:x.unit_price_toman_snapshot}],admin_note:x.admin_note,final_price:x.final_price_toman,note:x.note||""})));
     }
-    let m=p.match(/^\/admin\/purchase-requests\/([^/]+)$/);
+    m=p.match(/^\/admin\/purchase-requests\/([^/]+)$/);
     if(m&&method==="PUT"){
       const patch={}; if(body.status)patch.status=body.status;if("admin_note" in body)patch.admin_note=body.admin_note;if("final_price" in body)patch.final_price_toman=body.final_price===""?null:Number(body.final_price);
       const {error}=await sb.from("purchase_requests").update(patch).eq("id",m[1]);if(error)throw error;return ok({ok:true});
