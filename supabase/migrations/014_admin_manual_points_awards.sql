@@ -90,7 +90,8 @@ begin
       or v_tx.user_id <> p_user_id
       or v_tx.points_delta <> p_points
       or v_tx.points_bucket <> p_bucket
-      or v_tx.awarded_by_admin <> v_admin_id then
+      or v_tx.description <> trim(p_description)
+      or v_tx.awarded_by_admin is distinct from v_admin_id then
       raise exception 'شناسه یکتای عملیات قبلاً برای اطلاعات دیگری استفاده شده است';
     end if;
   end if;
