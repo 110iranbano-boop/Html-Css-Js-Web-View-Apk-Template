@@ -194,10 +194,15 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.remove('hidden'
 function openM(h){$('mbox').innerHTML=h;$('modal').classList.remove('hidden')}
 function closeM(){$('modal').classList.add('hidden')}
 async function api(p,o={}){
-  if(!window.SimorghDB?.ready){toast('اتصال Supabase آماده نیست');return{ok:false,d:{error:'تنظیمات Supabase را بررسی کنید'}}}
   const method=o.method||'GET',key=(U?.id||'guest')+'|'+p;
+  if(!window.SimorghDB?.ready){
+    const message='اتصال Supabase آماده نیست؛ تنظیمات اتصال را بررسی کنید';
+    if(method==='GET')throw new Error(message);
+    toast(message);return{ok:false,d:{error:message}};
+  }
   if(method==='GET'&&!o.skipCache){const hit=apiCache.get(key);if(hit&&Date.now()-hit.time<cacheTTL(p))return hit.value;}
   const result=await window.SimorghDB.api(p,o);
+  if(method==='GET'&&result?.ok===false)throw new Error(result?.d?.error||'دریافت اطلاعات از پایگاه داده ناموفق بود');
   if(method==='GET'&&result?.ok&&!o.skipCache)apiCache.set(key,{time:Date.now(),value:result});
   if(method!=='GET'&&result?.ok)clearApiCache();
   return result;
