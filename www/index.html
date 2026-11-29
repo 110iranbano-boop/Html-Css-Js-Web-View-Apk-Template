@@ -270,11 +270,11 @@ async function go(p,arg,force=false){
   try{
     if(typeof R[p]!=='function')throw new Error('صفحه نامعتبر است: '+p);
     await R[p]();
-    if(page===p&&p!=='home')$('main').insertAdjacentHTML('afterbegin','<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="btn o s" onclick="go(\\''+p+'\\',undefined,true)">↻ تازه‌سازی اطلاعات</button></div>');
+    if(page===p&&p!=='home')$('main').insertAdjacentHTML('afterbegin','<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="btn o s" onclick="go(\''+p+'\',undefined,true)">↻ تازه‌سازی اطلاعات</button></div>');
   }catch(error){
     console.error('[Simorgh page load]',p,error);
     const message=error?.message||String(error);
-    if(page===p)$('main').innerHTML='<div class="card" style="border:1px solid var(--bad)"><h3 style="color:var(--bad)">بارگذاری این بخش ناموفق بود</h3><p>صفحه: '+esc(p)+'</p><p style="direction:ltr;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap">'+esc(message)+'</p><p class="sub">اتصال اینترنت و دسترسی حساب را بررسی کنید. سپس دوباره تلاش کنید.</p><button class="btn o s" onclick="go(\\''+p+'\\',undefined,true)">تلاش دوباره</button></div>';
+    if(page===p)$('main').innerHTML='<div class="card" style="border:1px solid var(--bad)"><h3 style="color:var(--bad)">بارگذاری این بخش ناموفق بود</h3><p>صفحه: '+esc(p)+'</p><p style="direction:ltr;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap">'+esc(message)+'</p><p class="sub">اتصال اینترنت و دسترسی حساب را بررسی کنید. سپس دوباره تلاش کنید.</p><button class="btn o s" onclick="go(\''+p+'\',undefined,true)">تلاش دوباره</button></div>';
   }
 }
 function saveCart(){localStorage.setItem('cart_'+U.id,JSON.stringify(cart));refreshBadges()}
