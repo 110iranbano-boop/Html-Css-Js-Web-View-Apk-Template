@@ -242,6 +242,38 @@ begin
 end;
 $$;
 
+-- Returning a book must not automatically clear an administrative suspension.
+create or replace function public.return_book(p_loan_id uuid)
+returns book_loans
+language plpgsql
+security definer
+set search_path to 'public', 'auth'
+as $function$
+declare
+  v_loan public.book_loans;
+begin
+  if not (public.has_permission('library.manage','update') or public.is_super_admin()) then
+    raise exception 'مجوز مدیریت کتابخانه ندارید';
+  end if;
+  select * into v_loan from public.book_loans where id=p_loan_id for update;
+  if not found then raise exception 'امانت پیدا نشد'; end if;
+  if v_loan.returned_at is not null then raise exception 'این کتاب قبلاً تحویل گرفته شده است'; end if;
+
+  update public.book_loans
+  set returned_at=now(),status='returned',updated_at=now()
+  where id=p_loan_id returning * into v_loan;
+
+  update public.books
+  set available_copies=least(total_copies,available_copies+1),updated_at=now()
+  where id=v_loan.book_id;
+
+  return v_loan;
+end;
+$function$;
+
+-- The former bulk-settlement RPC is retired; all new decisions use penalty cases.
+revoke all on function public.settle_user_book_fines(uuid) from public, anon, authenticated;
+
 revoke all on function public.admin_decide_penalty_case(uuid,text,text,timestamptz,jsonb) from public, anon;
 revoke all on function public.member_respond_penalty_case(uuid,text) from public, anon;
 revoke all on function public.admin_confirm_penalty_case(uuid,text) from public, anon;
