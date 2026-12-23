@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b4545">
+<link rel="preload" as="image" href="img/bg-home.jpg.webp" fetchpriority="high">
+
 <title>کافه‌کتاب سیمرغ</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
 <style>
@@ -76,13 +78,13 @@ input[type=checkbox]{width:auto}
 }
 html{background:var(--bg)}
 body{background-color:var(--bg);color:var(--tx)}
-body[data-pg=home]{background-image:linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.82)),url('img/bg-home.jpg.webp')}
-body[data-pg=cafe]{background-image:linear-gradient(180deg,rgba(247,239,223,.62),rgba(243,234,216,.84)),url('img/bg-cafe.jpg.webp')}
-body[data-pg=library]{background-image:linear-gradient(180deg,rgba(247,239,223,.62),rgba(243,234,216,.84)),url('img/bg-library.jpg.webp')}
-body[data-pg=art]{background-image:linear-gradient(180deg,rgba(247,239,223,.62),rgba(243,234,216,.84)),url('img/bg-page.jpg.webp');background-size:cover;background-position:center;background-attachment:fixed}
-body[data-pg=account],body[data-pg=profile]{background-image:linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86)),url('img/profile-bg.png');background-size:cover;background-position:center;background-attachment:fixed}
-body[data-pg=events]{background-image:linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86)),url('img/events-bg.png');background-size:cover;background-position:center;background-attachment:fixed}
-body[data-pg=forum]{background-image:linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86)),url('img/hall-bg.png');background-size:cover;background-position:center;background-attachment:fixed}
+body[data-pg=home]{background-image:linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.82)),none}
+body[data-pg=cafe]{background-image:linear-gradient(180deg,rgba(247,239,223,.62),rgba(243,234,216,.84)),none}
+body[data-pg=library]{background-image:linear-gradient(180deg,rgba(247,239,223,.62),rgba(243,234,216,.84)),none}
+body[data-pg=art]{background-image:linear-gradient(180deg,rgba(247,239,223,.62),rgba(243,234,216,.84)),none;background-size:cover;background-position:center}
+body[data-pg=account],body[data-pg=profile]{background-image:linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86)),none;background-size:cover;background-position:center}
+body[data-pg=events]{background-image:linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86)),none;background-size:cover;background-position:center}
+body[data-pg=forum]{background-image:linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86)),none;background-size:cover;background-position:center}
 .avatar-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
 .avatar-option{border:2px solid var(--line);border-radius:14px;background:var(--paper);padding:8px;color:var(--tx);cursor:pointer}
 .avatar-option.selected{border-color:var(--gold2);box-shadow:0 0 0 2px rgba(201,157,85,.25)}
@@ -140,6 +142,10 @@ button:active{transform:scale(.985)}
 @media(min-width:700px){main{max-width:760px;margin:0 auto}.top{padding-inline:max(14px,calc((100vw - 760px)/2))}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 
+
+/* Background images are applied after decode; avoid fixed-background repaint cost on mobile. */
+body{background-attachment:scroll!important;background-repeat:no-repeat;background-position:center top;background-size:cover}
+body{transition:background-image .15s ease}
 </style>
 </head>
 <body>
@@ -166,6 +172,22 @@ const CFG=window.APP_CONFIG||{},API=(String(CFG.API_BASE||'').trim().replace(/\/
 const $=id=>document.getElementById(id);
 const ic=n=>`<img src="img/icons/${n}.svg" alt="">`;
 let U=null,page='home',cart=[],libTab='sale',cache={},admTab='purchase';
+const PAGE_BG={home:'img/bg-home.jpg.webp',auth:'img/bg-home.jpg.webp',cafe:'img/bg-cafe.jpg.webp',library:'img/bg-library.jpg.webp',art:'img/bg-page.jpg.webp',account:'img/profile-bg.png',profile:'img/profile-bg.png',events:'img/events-bg.png',forum:'img/hall-bg.png'};
+const PAGE_BG_OVERLAY={home:'linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.82))',cafe:'linear-gradient(180deg,rgba(247,239,223,.62),rgba(243,234,216,.84))',library:'linear-gradient(180deg,rgba(247,239,223,.62),rgba(243,234,216,.84))',art:'linear-gradient(180deg,rgba(247,239,223,.62),rgba(243,234,216,.84))',account:'linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86))',profile:'linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86))',events:'linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86))',forum:'linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86))'};
+let activeBgPath='';
+function applyPageBackground(pg){
+ const path=PAGE_BG[pg]||'';
+ if(!path){activeBgPath='';return;}
+ if(activeBgPath===path)return;
+ activeBgPath=path;
+ const img=new Image();
+ img.decoding='async';
+ img.onload=()=>{if(activeBgPath!==path||document.body.dataset.pg!==pg)return;document.body.style.backgroundImage=PAGE_BG_OVERLAY[pg]+',url("'+path+'")';};
+ img.onerror=()=>{if(activeBgPath===path)document.body.style.backgroundImage=PAGE_BG_OVERLAY[pg]||'none';};
+ img.src=path;
+ if(img.complete&&img.naturalWidth)img.onload();
+}
+
 const apiCache=new Map();
 function clearApiCache(){apiCache.clear();delete cache.cafeProducts;delete cache.bookRows;delete cache.artRows;delete cache.eventRows;delete cache.hasMore;delete cache.pageTimes;delete cache.forumPage}
 const cacheTTL=p=>p==='/notifications'?8000:(p.includes('/my')||p.startsWith('/admin/'))?12000:45000;
@@ -211,7 +233,7 @@ const send=(p,m,b)=>api(p,{method:m,body:b?JSON.stringify(b):undefined});
 
 /* ---------- ورود و ثبت‌نام ---------- */
 function showAuth(signup){
-  document.body.dataset.pg='home';
+  document.body.dataset.pg='home';applyPageBackground('home');
   $('app').classList.add('hidden');$('auth').classList.remove('hidden');
   $('auth').innerHTML=`<div class="brand"><img class="lg" style="width:130px;height:130px" src="img/logo-512.png" alt=""><div class="name">سیمرغ</div><p>فرهنگ، هنر، کتاب و تجربه</p></div>
   ${signup?`<label>نام و نام خانوادگی</label><input id="an" autocomplete="name">`:''}
@@ -267,7 +289,7 @@ function boot(){
 }
 const TITLES={home:'سیمرغ',cafe:'کافه‌کتاب',library:'کتابخانه',events:'رویدادها',forum:'تالار سیمرغ',art:'فروشگاه سیمرغ',cart:'سبد خرید',account:'حساب کاربری',notifs:'اعلان‌ها',mine:'درخواست‌های من',admin:'پنل مدیریت'};
 async function go(p,arg,force=false){
-  page=p;document.body.dataset.pg=p;if(p==='library'&&arg)libTab=arg;
+  page=p;document.body.dataset.pg=p;applyPageBackground(p);if(p==='library'&&arg)libTab=arg;
   if(force){clearApiCache();cache.hasMore={};delete cache.cafeProducts;delete cache.bookRows;delete cache.artRows;delete cache.eventRows;delete cache.forumPage;}
   $('title').textContent=TITLES[p];$('back').classList.toggle('hidden',p==='home');
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.k===p));
