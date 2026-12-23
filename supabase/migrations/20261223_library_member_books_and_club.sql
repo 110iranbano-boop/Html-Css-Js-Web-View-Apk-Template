@@ -156,3 +156,9 @@ begin
       check (request_type in ('purchase','loan'));
   end if;
 end $$;
+
+grant select on public.member_loan_books to anon, authenticated;
+grant insert, update, delete on public.member_loan_books to authenticated;
+grant select, insert, update on public.member_loan_requests to authenticated;
+grant select on public.book_club_books to anon, authenticated;
+grant insert, update, delete on public.book_club_books to authenticated;
