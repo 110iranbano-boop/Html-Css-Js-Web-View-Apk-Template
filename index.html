@@ -548,11 +548,13 @@ async forum(loadMore=false){
   if(error){$('main').innerHTML='<div class="empty">تالار بارگذاری نشد.</div>';return;}
   cache.forumPage=forumPage;
   const ids=(topics||[]).map(x=>x.user_id),topicIds=(topics||[]).map(x=>x.id);
-  const [authors,images]=await Promise.all([
+  const [authors,images,commentCounts]=await Promise.all([
     ids.length?sb.from('forum_public_profiles').select('*').in('id',ids):Promise.resolve({data:[]}),
-    topicIds.length?sb.from('forum_topic_images').select('*').in('topic_id',topicIds).order('sort_order'):Promise.resolve({data:[]})
+    topicIds.length?sb.from('forum_topic_images').select('*').in('topic_id',topicIds).order('sort_order'):Promise.resolve({data:[]}),
+    Promise.all(topicIds.map(topicId=>sb.from('forum_comments').select('id',{count:'exact',head:true}).eq('topic_id',topicId).eq('status','published').is('parent_id',null)))
   ]);
-  if(authors.error||images.error){$('main').innerHTML='<div class="empty">دریافت محتوای تالار با خطا روبه‌رو شد.</div>';return;}
+  if(authors.error||images.error||commentCounts.some(x=>x.error)){$('main').innerHTML='<div class="empty">دریافت محتوای تالار با خطا روبه‌رو شد.</div>';return;}
+  const countMap=Object.fromEntries(topicIds.map((id,index)=>[id,commentCounts[index].count||0]));
   const amap=Object.fromEntries((authors.data||[]).map(x=>[x.id,x]));
   cache.forumCommentAuthors={};
   const canCreate=!!U&&(U.is_super_admin||U.can_create_topic);
@@ -560,7 +562,7 @@ async forum(loadMore=false){
     const a=amap[t.user_id]||{},picRows=(images.data||[]).filter(i=>i.topic_id===t.id);
     const pics=picRows.map(i=>`<img src="${esc(sb.storage.from('forum-images').getPublicUrl(i.storage_path).data.publicUrl)}" alt="${esc(i.alt_text||'تصویر تاپیک')}" loading="lazy">`).join('');
     cache['topicComments_'+t.id]={items:[],offset:0,hasMore:true,loaded:false};
-    return `<article class="card"><div class="row">${a.avatar_url?'<img src="'+esc(a.avatar_url)+'" style="width:34px;height:34px;border-radius:50%;object-fit:cover">':'<span>👤</span>'}<b>${esc(a.display_name||'عضو سیمرغ')}</b><small>${when(t.created_at)}</small></div><h2 class="topic-title">${esc(t.title)}</h2><p>${esc(t.body)}</p>${pics?'<div class="forum-images '+(picRows.length===1?'one':'multi')+'">'+pics+'</div>':''}<div class="topic-comments"><button class="btn o" id="topicToggle_${t.id}" onclick="toggleTopicComments('${t.id}')">نمایش پاسخ‌ها</button><div id="topicComments_${t.id}" class="hidden"><div id="topicCommentList_${t.id}"></div><button class="btn o s hidden" id="topicMore_${t.id}" onclick="loadMoreTopicComments('${t.id}')">نمایش پاسخ‌های بیشتر</button></div>${U?'<button class="btn o s" onclick="replyForum(\''+t.id+'\',null)">ثبت پاسخ جدید</button>':''}</div>${(U&&(U.is_super_admin||(U.permissions||[]).includes('forum.moderate')))?'<button class="btn r s" onclick="hideForumTopic(\''+t.id+'\')">پنهان‌کردن تاپیک</button>':''}</article>`;
+    return `<article class="card"><div class="row">${a.avatar_url?'<img src="'+esc(a.avatar_url)+'" style="width:34px;height:34px;border-radius:50%;object-fit:cover">':'<span>👤</span>'}<b>${esc(a.display_name||'عضو سیمرغ')}</b><small>${when(t.created_at)}</small></div><h2 class="topic-title">${esc(t.title)}</h2><p>${esc(t.body)}</p>${pics?'<div class="forum-images '+(picRows.length===1?'one':'multi')+'">'+pics+'</div>':''}<div class="topic-comments"><small class="sub" style="display:inline-block;margin-left:8px">${fa(countMap[t.id]||0)} پاسخ</small><button class="btn o" id="topicToggle_${t.id}" onclick="toggleTopicComments('${t.id}')">نمایش پاسخ‌ها</button><div id="topicComments_${t.id}" class="hidden"><div id="topicCommentList_${t.id}"></div><button class="btn o s hidden" id="topicMore_${t.id}" onclick="loadMoreTopicComments('${t.id}')">نمایش پاسخ‌های بیشتر</button></div>${U?'<button class="btn o s" onclick="replyForum(\''+t.id+'\',null)">ثبت پاسخ جدید</button>':''}</div>${(U&&(U.is_super_admin||(U.permissions||[]).includes('forum.moderate')))?'<button class="btn r s" onclick="hideForumTopic(\''+t.id+'\')">پنهان‌کردن تاپیک</button>':''}</article>`;
   }).join('');
   const intro=forumPage===0?(canCreate?'<button class="btn" onclick="newForumTopic()">+ ایجاد تاپیک جدید</button>':!U?'<div class="card"><p>برای ایجاد تاپیک یا ثبت دیدگاه وارد حساب شوید.</p><button class="btn o" onclick="requireLogin()">ورود یا ثبت‌نام</button></div>':'<p class="sub">برای ایجاد تاپیک باید مجوز مدیر تالار را داشته باشید.</p>'):'';
   $('main').innerHTML=(loadMore?$('main').innerHTML.replace($('forumMore')?.outerHTML||'',''):intro)+cards+(topics&&topics.length===20?'<button id="forumMore" class="btn o" onclick="forum(true)">نمایش تاپیک‌های بیشتر</button>':'');
