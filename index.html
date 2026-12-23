@@ -156,8 +156,8 @@ body{transition:background-image .15s ease}
     <h1 id="title"></h1>
     <button class="user-pill" id="userCard" onclick="go(&quot;account&quot;)" aria-label="پروفایل"></button>
     <button class="ib" onclick="refreshCurrentPage()" aria-label="تازه‌سازی اطلاعات" title="تازه‌سازی">↻</button>
-    <button class="ib" onclick="go('notifs')" aria-label="اعلان‌ها"><img class="ic" src="img/icons/bell.svg" alt=""><b id="nb" class="hidden"></b></button>
-    <button class="ib" onclick="go('cart')" aria-label="سبد خرید"><img class="ic" src="img/icons/cart.svg" alt=""><b id="cb" class="hidden"></b></button>
+    <button class="ib" id="notifsButton" onclick="go('notifs')" aria-label="اعلان‌ها"><img class="ic" src="img/icons/bell.svg" alt=""><b id="nb" class="hidden"></b></button>
+    <button class="ib" id="cartButton" onclick="go('cart')" aria-label="سبد خرید"><img class="ic" src="img/icons/cart.svg" alt=""><b id="cb" class="hidden"></b></button>
   </div>
   <main id="main"></main>
   <nav class="nav" id="nav"></nav>
@@ -172,6 +172,8 @@ const CFG=window.APP_CONFIG||{},API=(String(CFG.API_BASE||'').trim().replace(/\/
 const $=id=>document.getElementById(id);
 const ic=n=>`<img src="img/icons/${n}.svg" alt="">`;
 let U=null,page='home',cart=[],libTab='sale',cache={},admTab='purchase';
+const isGuest=()=>!U;
+function requireLogin(){if(U)return true;toast('برای استفاده از این امکان ابتدا وارد حساب کاربری شوید');go('account');return false;}
 const PAGE_BG={home:'img/bg-home.jpg.webp',auth:'img/bg-home.jpg.webp',cafe:'img/bg-cafe.jpg.webp',library:'img/bg-library.jpg.webp',art:'img/bg-page.jpg.webp',account:'img/profile-bg.png',profile:'img/profile-bg.png',events:'img/events-bg.png',forum:'img/hall-bg.png'};
 const PAGE_BG_OVERLAY={home:'linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.82))',cafe:'linear-gradient(180deg,rgba(247,239,223,.62),rgba(243,234,216,.84))',library:'linear-gradient(180deg,rgba(247,239,223,.62),rgba(243,234,216,.84))',art:'linear-gradient(180deg,rgba(247,239,223,.62),rgba(243,234,216,.84))',account:'linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86))',profile:'linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86))',events:'linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86))',forum:'linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86))'};
 let activeBgPath='';
@@ -279,16 +281,18 @@ async function doSignup(){
 function boot(){
   clearApiCache();
   try{U=JSON.parse(localStorage.getItem('user')||'null')}catch{U=null}
-  if(!U||!localStorage.getItem('token'))return showAuth(false);
-  try{cart=JSON.parse(localStorage.getItem('cart_'+U.id)||'[]')}catch{cart=[]}
+  if(!U||!localStorage.getItem('token')){U=null;cart=[];}
+  if(U){try{cart=JSON.parse(localStorage.getItem('cart_'+U.id)||'[]')}catch{cart=[]}}
   $('auth').classList.add('hidden');$('app').classList.remove('hidden');
-  $('userCard').innerHTML=(U.avatar_url?'<img src="'+esc(U.avatar_url)+'" alt="">':'<span style="font-size:20px">👤</span>')+'<span>'+esc(U.full_name||'حساب کاربری')+'</span>'+(U.is_suspended?'<i class="suspension-dot"></i>':'');
+  $('userCard').innerHTML=U?((U.avatar_url?'<img src="'+esc(U.avatar_url)+'" alt="">':'<span style="font-size:20px">👤</span>')+'<span>'+esc(U.full_name||'حساب کاربری')+'</span>'+(U.is_suspended?'<i class="suspension-dot"></i>':'')):'<span style="font-size:18px">👤</span><span>مهمان · ورود</span>';
+  $('notifsButton').classList.toggle('hidden',!U);$('cartButton').classList.toggle('hidden',!U);
   const N=[['home','home','خانه'],['library','library','کتابخانه'],['events','events','رویدادها'],['forum','forum','تاالر'],['art','art','فروشگاه سیمرغ'],['cafe','cafe','کافه'],['account','account','حساب']];
-  $('nav').innerHTML=N.map(([k,i,t])=>`<button data-k="${k}" onclick="go('${k}')">${ic(i)}${t}</button>`).join('');
+  $('nav').innerHTML=N.map(([k,i,t])=>'<button data-k="'+k+'" onclick="go(\''+k+'\')">'+ic(i)+t+'</button>').join('');
   go('home');refreshBadges();
 }
 const TITLES={home:'سیمرغ',cafe:'کافه‌کتاب',library:'کتابخانه',events:'رویدادها',forum:'تالار سیمرغ',art:'فروشگاه سیمرغ',cart:'سبد خرید',account:'حساب کاربری',notifs:'اعلان‌ها',mine:'درخواست‌های من',admin:'پنل مدیریت'};
 async function go(p,arg,force=false){
+  if(!U&&['cart','mine','notifs','admin'].includes(p)){go('account');return;}
   page=p;document.body.dataset.pg=p;applyPageBackground(p);if(p==='library'&&arg)libTab=arg;
   if(force){clearApiCache();cache.hasMore={};delete cache.cafeProducts;delete cache.bookRows;delete cache.artRows;delete cache.eventRows;delete cache.forumPage;}
   $('title').textContent=TITLES[p];$('back').classList.toggle('hidden',p==='home');
@@ -304,8 +308,9 @@ async function go(p,arg,force=false){
     if(page===p)$('main').innerHTML='<div class="card" style="border:1px solid var(--bad)"><h3 style="color:var(--bad)">بارگذاری این بخش ناموفق بود</h3><p>صفحه: '+esc(p)+'</p><p style="direction:ltr;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap">'+esc(message)+'</p><p class="sub">اتصال اینترنت و دسترسی حساب را بررسی کنید. سپس دوباره تلاش کنید.</p><button class="btn o s" onclick="go(\''+p+'\',undefined,true)">تلاش دوباره</button></div>';
   }
 }
-function saveCart(){localStorage.setItem('cart_'+U.id,JSON.stringify(cart));refreshBadges()}
+function saveCart(){if(!U)return;localStorage.setItem('cart_'+U.id,JSON.stringify(cart));refreshBadges()}
 async function refreshBadges(){
+  if(!U){$('cb').classList.add('hidden');$('nb').classList.add('hidden');return;}
   const n=cart.reduce((s,i)=>s+i.qty,0);$('cb').textContent=fa(n);$('cb').classList.toggle('hidden',!n);
   const{ok,d}=await api('/notifications');const u=ok?d.filter(x=>!x.is_read).length:0;
   $('nb').textContent=fa(u);$('nb').classList.toggle('hidden',!u);
