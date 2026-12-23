@@ -697,19 +697,21 @@ async admin(){
     body='<button class="btn" onclick="openClubBookForm()">+ افزودن کتاب دورهمی یا معرفی‌شده</button>'+(error?'<div class="empty">دریافت کتاب‌های دورهمی ناموفق بود.</div>':(data||[]).map(x=>'<div class="card"><h3>'+esc(x.title)+'</h3><p>'+esc(x.author||'')+' · '+(x.book_type==='meeting'?'کتاب دورهمی':'کتاب معرفی‌شده')+' · '+(x.is_available?'موجود':'غیرموجود')+'</p><button class="btn o s" onclick="toggleClubBookAvailability(\''+x.id+'\','+(!x.is_available)+')">تغییر موجودی</button><button class="btn r s" onclick="deleteClubBook(\''+x.id+'\')">حذف</button></div>').join('')||'<div class="empty">کتابی ثبت نشده است.</div>');
   }
   else if(admTab==='loyalty'){
-     const [rules,tiers,rewards,redemptions,profiles]=await Promise.all([
+     const [rules,tiers,rewards,redemptions,profiles,activityRequests]=await Promise.all([
        sb.from("point_rules").select("*").order("title"),
        sb.from("membership_levels").select("*").order("min_points"),
        sb.from("rewards").select("*").order("points_cost"),
        sb.from("reward_redemptions").select("*,reward:rewards(title)").in("status",["pending","approved","ready"]).order("created_at",{ascending:true}),
-       sb.from("profiles").select("id,display_name,phone").order("display_name").limit(500)
+       sb.from("profiles").select("id,display_name,phone").order("display_name").limit(500),
+       sb.from("member_point_activity_requests").select("*").eq("status","pending").order("created_at",{ascending:true})
      ]);
      const loyaltyErrors=[
        ["قوانین امتیازدهی",rules.error],
        ["سطوح عضویت",tiers.error],
        ["جوایز",rewards.error],
        ["درخواست‌های جایزه",redemptions.error],
-       ["فهرست اعضا",profiles.error]
+       ["فهرست اعضا",profiles.error],
+       ["درخواست‌های فعالیت امتیازآور",activityRequests.error]
      ].filter(([,error])=>error);
      if(loyaltyErrors.length)body='<div class="empty"><h3>خطا در دریافت اطلاعات امتیازدهی</h3><p>جزئیات درخواست‌های ناموفق:</p>'+loyaltyErrors.map(([name,error])=>'<div class="card"><strong>'+esc(name)+'</strong><p>کد: '+esc(error.code||'نامشخص')+'</p><p>پیام: '+esc(error.message||'بدون پیام')+'</p>'+(error.details?'<p>جزئیات: '+esc(error.details)+'</p>':'')+(error.hint?'<p>راهنما: '+esc(error.hint)+'</p>':'')+'</div>').join('')+'</div>';
      else body='<div class="sec">قوانین کسب امتیاز</div><p class="sub">مقدار امتیاز و فعال یا غیرفعال بودن هر فعالیت را تغییر دهید.</p>'+
@@ -721,7 +723,9 @@ async admin(){
        '<div class="sec">جوایز ثبت‌شده</div>'+
         (rewards.data||[]).map(x=>'<div class="card"><label>عنوان جایزه</label><input id="reward_title_'+x.id+'" value="'+esc(x.title)+'"><label>توضیحات</label><textarea id="reward_description_'+x.id+'" rows="2">'+esc(x.description||'')+'</textarea><label>هزینه امتیازی</label><input id="reward_cost_'+x.id+'" type="number" min="1" value="'+x.points_cost+'"><label>موجودی (خالی = نامحدود)</label><input id="reward_stock_'+x.id+'" type="number" min="0" value="'+(x.stock_quantity===null?'':x.stock_quantity)+'" placeholder="نامحدود"><label><input id="reward_approval_'+x.id+'" type="checkbox" '+(x.requires_approval?'checked':'')+'> نیازمند تأیید مدیر</label><label><input id="reward_active_'+x.id+'" type="checkbox" '+(x.is_active?'checked':'')+'> فعال</label><button class="btn s" onclick="saveLoyaltyReward(\''+x.id+'\')">ذخیره جایزه</button></div>').join('')+
        '<div class="sec">درخواست‌های در انتظار</div>'+
-       ((redemptions.data||[]).map(x=>'<div class="card"><h3>'+esc(x.reward?.title||'جایزه')+'</h3><p>'+fa(x.points_cost)+' امتیاز · '+when(x.created_at)+' · '+esc(x.status)+'</p>'+(x.status==='pending'?'<button class="btn s" onclick="reviewLoyaltyReward(\''+x.id+'\',true)">تأیید</button><button class="btn r s" onclick="reviewLoyaltyReward(\''+x.id+'\',false)">رد و بازگشت امتیاز</button>':x.status==='approved'||x.status==='ready'?'<button class="btn s" onclick="deliverLoyaltyReward(\''+x.id+'\')">ثبت تحویل</button>': '')+'</div>').join('')||'<div class="empty">درخواست در انتظار بررسی یا تحویل وجود ندارد.</div>');
+       ((redemptions.data||[]).map(x=>'<div class="card"><h3>'+esc(x.reward?.title||'خدمت')+'</h3><p>'+fa(x.points_cost)+' امتیاز · '+when(x.created_at)+' · '+esc(x.status)+'</p>'+(x.status==='pending'?'<button class="btn s" onclick="reviewLoyaltyReward(\''+x.id+'\',true)">تأیید</button><button class="btn r s" onclick="reviewLoyaltyReward(\''+x.id+'\',false)">رد و بازگشت امتیاز</button>':x.status==='approved'||x.status==='ready'?'<button class="btn s" onclick="deliverLoyaltyReward(\''+x.id+'\')">ثبت تحویل</button>': '')+'</div>').join('')||'<div class="empty">درخواست در انتظار بررسی یا تحویل وجود ندارد.</div>')+
+       '<div class="sec">درخواست‌های فعالیت امتیازآور</div>'+
+       ((activityRequests.data||[]).map(x=>{const member=(profiles.data||[]).find(p=>p.id===x.user_id);return '<div class="card"><h3>'+esc(x.activity_title)+'</h3><p>'+esc(member?.display_name||'عضو')+' · '+esc(member?.phone||'')+' · '+fa(x.points)+' امتیاز قابل‌خرج</p><p>'+when(x.created_at)+'</p>'+(x.member_note?'<p>توضیح عضو: '+esc(x.member_note)+'</p>':'')+'<button class="btn s" onclick="reviewPointActivityRequest(\''+x.id+'\',true)">تأیید و اعطای امتیاز</button><button class="btn r s" onclick="reviewPointActivityRequest(\''+x.id+'\',false)">رد درخواست</button></div>'}).join('')||'<div class="empty">درخواست فعالیت در انتظار بررسی وجود ندارد.</div>');
    }
    else if(admTab==='access'){
     if(!U.is_super_admin)body='<div class="empty">فقط مدیر ارشد می‌تواند نقش‌ها و مجوزها را تغییر دهد.</div>';
@@ -931,11 +935,26 @@ async function reviewLoyaltyReward(id,approve){
  if(error)return toast(error.message);toast(approve?'درخواست تأیید شد':'درخواست رد شد و امتیاز بازگشت');go('admin');
 }
 async function redeemReward(id){
- if(!confirm('امتیاز لازم از موجودی قابل‌خرج شما کسر و درخواست جایزه ثبت شود؟'))return;
+ if(!confirm('امتیاز لازم از موجودی قابل‌خرج شما کسر و درخواست خدمت ثبت شود؟'))return;
  const {data,error}=await sb.rpc('redeem_loyalty_reward',{p_reward_id:id});
  if(error)return toast(error.message||'ثبت درخواست ناموفق بود');
- toast(data?.status==='pending'?'درخواست برای تأیید مدیریت ثبت شد':'درخواست جایزه ثبت شد');
+ toast(data?.status==='pending'?'درخواست برای تأیید مدیریت ثبت شد':'درخواست خدمت ثبت شد');
  go('account');
+}
+async function requestPointActivity(ruleId){
+ const note=$('activity_note_'+ruleId)?.value?.trim()||null;
+ if(!confirm('درخواست انجام این فعالیت برای بررسی مدیر ثبت شود؟'))return;
+ const {data,error}=await sb.rpc('submit_point_activity_request',{p_rule_id:String(ruleId),p_member_note:note});
+ if(error)return toast(error.message||'ثبت درخواست ناموفق بود');
+ toast('درخواست فعالیت ثبت شد؛ پس از تأیید مدیر امتیاز به اعتبار قابل‌خرج اضافه می‌شود');
+ go('account');
+}
+async function reviewPointActivityRequest(id,approve){
+ const note=approve?null:(prompt('دلیل رد درخواست (اختیاری)')||null);
+ const {error}=await sb.rpc('review_point_activity_request',{p_request_id:id,p_approve:approve,p_admin_note:note});
+ if(error)return toast(error.message||'بررسی درخواست ناموفق بود');
+ toast(approve?'فعالیت تأیید و امتیاز قابل‌خرج ثبت شد':'درخواست فعالیت رد شد');
+ go('admin');
 }
 
 /* ---------- عملیات ---------- */
