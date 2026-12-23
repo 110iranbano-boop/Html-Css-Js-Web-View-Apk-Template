@@ -1,9 +1,0 @@
-node_modules/
-.env
-*.env
-!.env.example
-android/
-ios/
-*.apk
-*.keystore
-.DS_Store
