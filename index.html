@@ -161,6 +161,16 @@ body{transition:background-image .15s ease}
 .more-menu{position:fixed;bottom:76px;right:10px;left:10px;z-index:35;background:#fff8eb;border:1px solid #c49a55;border-radius:16px;padding:10px;box-shadow:0 8px 28px #0003}
 .more-menu button{display:block;width:100%;text-align:right;padding:12px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--tx)}
 .more-menu button:last-child{border-bottom:0}
+
+/* Admin panel grouped navigation */
+.admin-heading{font-size:22px;color:#174e49;margin:8px 0 4px}.admin-intro{margin-bottom:14px}
+.admin-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.admin-group-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:158px;padding:15px;text-align:right;border:1px solid #c9aa70;border-radius:17px;background:linear-gradient(145deg,#fffaf0,#eee0c6);color:#21433d;box-shadow:0 4px 13px #4b382015;cursor:pointer}
+.admin-group-icon{font-size:27px}.admin-group-card strong{font-size:15px;color:#124d47}.admin-group-card small{font-size:11.5px;line-height:1.7;color:#68736c}.admin-group-card>b{margin-top:auto;font-size:11px;color:#956323}
+.admin-back{border:1px solid #c9aa70;background:#fff8eb;color:#17534e;border-radius:11px;padding:8px 11px;font-size:12px;cursor:pointer;margin:5px 0 12px}
+.admin-subsections{display:grid;grid-template-columns:1fr;gap:9px}.admin-sub-card{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:15px;text-align:right;border:1px solid #d5bc8d;border-radius:14px;background:#fff8eb;color:#174e49;cursor:pointer}.admin-sub-card span{font-size:11px;color:#956323;white-space:nowrap}
+.admin-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}.admin-section-head .admin-back{margin:0}
+@media(max-width:380px){.admin-groups{grid-template-columns:1fr}.admin-group-card{min-height:130px}}
 </style>
 </head>
 <body>
@@ -186,7 +196,7 @@ body{transition:background-image .15s ease}
 const CFG=window.APP_CONFIG||{},API=(String(CFG.API_BASE||'').trim().replace(/\/+$/,''))||location.origin+'/api';
 const $=id=>document.getElementById(id);
 const ic=n=>`<img src="img/icons/${n}.svg" alt="">`;
-let U=null,page='home',cart=[],libTab='sale',cache={},admTab='purchase';
+let U=null,page='home',cart=[],libTab='sale',cache={},admTab='',admGroup='';
 const isGuest=()=>!U;
 function requireLogin(){if(U)return true;toast('برای استفاده از این امکان ابتدا وارد حساب کاربری شوید');go('account');return false;}
 const PAGE_BG={home:'img/bg-home.jpg.webp',auth:'img/bg-home.jpg.webp',cafe:'img/bg-cafe.jpg.webp',library:'img/bg-library.jpg.webp',art:'img/bg-page.jpg.webp',account:'img/profile-bg.png',profile:'img/profile-bg.png',events:'img/events-bg.png',forum:'img/hall-bg.png'};
@@ -499,8 +509,21 @@ async forum(loadMore=false){
 },
 async admin(){
   if(!requireLogin())return;
-  const P=U.permissions||[],can=k=>U.is_super_admin||P.includes(k);const T=[['purchase','خرید',can('store.manage')||can('library.manage')],['loan','درخواست امانت',can('library.manage')],['activeLoans','امانت‌های فعال',can('library.manage')],['extensions','تمدید امانت',can('library.manage')],['fines','جریمه‌ها',can('library.manage')],['breq','درخواست کتاب',can('library.manage')],['cafeCats','دسته‌های کافه',can('cafe.manage')],['menu','منوی کافه',can('cafe.manage')],['bookCats','موضوعات کتاب',can('library.manage')],['books','کتاب‌ها',can('library.manage')],['storeCats','موضوعات فروشگاه',can('store.manage')],['art','فروشگاه',can('store.manage')],['events','رویدادها',can('events.manage')],['memberBooks','تأیید کتاب اعضا',can('library.manage')],['clubBooks','کتاب‌های دورهمی',can('library.manage')],['loyalty','امتیاز و جوایز',can('users.manage')&&can('store.manage')]].filter(x=>x[2]).map(x=>x.slice(0,2));if(U.is_super_admin)T.push(['access','دسترسی‌ها']);
-  const head=`<div class="tabs">${T.map(([k,t])=>`<button class="${k===admTab?'on':''}" onclick="admTab='${k}';go('admin')">${t}</button>`).join('')}</div>`;
+  const P=U.permissions||[],can=k=>U.is_super_admin||P.includes(k);
+  const groups=[
+    {id:'library',title:'مدیریت کتابخانه',desc:'کتاب‌ها، موضوعات، کتاب‌های اعضا و دورهمی',icon:'📚',items:[['books','کتاب‌ها',can('library.manage')],['bookCats','موضوعات کتاب',can('library.manage')],['memberBooks','تأیید کتاب اعضا',can('library.manage')],['clubBooks','کتاب‌های دورهمی',can('library.manage')]]},
+    {id:'loans',title:'درخواست‌ها و امانت',desc:'خرید و درخواست کتاب، امانت، تمدید و جریمه',icon:'📖',items:[['purchase','درخواست‌های خرید',can('store.manage')||can('library.manage')],['breq','درخواست کتاب',can('library.manage')],['loan','درخواست امانت',can('library.manage')],['activeLoans','امانت‌های فعال',can('library.manage')],['extensions','تمدید امانت',can('library.manage')],['fines','جریمه‌ها',can('library.manage')]]},
+    {id:'cafe',title:'مدیریت کافه',desc:'منو و دسته‌بندی‌های کافه',icon:'☕',items:[['menu','منوی کافه',can('cafe.manage')],['cafeCats','دسته‌بندی‌های کافه',can('cafe.manage')]]},
+    {id:'store',title:'مدیریت فروشگاه',desc:'محصولات و دسته‌بندی‌های فروشگاه',icon:'🛍️',items:[['art','محصولات فروشگاه',can('store.manage')],['storeCats','دسته‌بندی‌های فروشگاه',can('store.manage')]]},
+    {id:'events',title:'مدیریت رویدادها',desc:'رویدادها و ثبت‌نام شرکت‌کنندگان',icon:'📅',items:[['events','رویدادها و ثبت‌نام‌ها',can('events.manage')]]},
+    {id:'users',title:'مدیریت کاربران',desc:'سطح کاربری، نقش مدیریتی و تعیین دسترسی‌ها',icon:'👥',items:[['access','کاربران، سطوح و دسترسی‌ها',!!U.is_super_admin]]},
+    {id:'loyalty',title:'امتیازها و جوایز',desc:'قوانین امتیازدهی، سطوح عضویت و جوایز',icon:'🏅',items:[['loyalty','امتیازها و جوایز',can('users.manage')&&can('store.manage')]]}
+  ].map(g=>({...g,items:g.items.filter(x=>x[2]).map(x=>x.slice(0,2))})).filter(g=>g.items.length);
+  const currentGroup=groups.find(g=>g.id===admGroup),currentItem=currentGroup?.items.find(x=>x[0]===admTab);
+  if(!admGroup){$('main').innerHTML='<h2 class="admin-heading">پنل مدیریت</h2><p class="sub admin-intro">برای ورود به هر بخش، دسته‌بندی مربوط را انتخاب کنید.</p><div class="admin-groups">'+groups.map(g=>'<button class="admin-group-card" onclick="admGroup=\''+g.id+'\';admTab=\'\';go(\'admin\')"><span class="admin-group-icon">'+g.icon+'</span><strong>'+g.title+'</strong><small>'+g.desc+'</small><b>'+fa(g.items.length)+' بخش مدیریتی ←</b></button>').join('')+'</div>';return;}
+  if(!currentGroup){admGroup='';admTab='';return R.admin();}
+  if(!admTab||!currentItem){$('main').innerHTML='<button class="admin-back" onclick="admGroup=\'\';admTab=\'\';go(\'admin\')">← بازگشت به پنل مدیریت</button><h2 class="admin-heading">'+currentGroup.icon+' '+currentGroup.title+'</h2><p class="sub admin-intro">یکی از بخش‌های زیر را انتخاب کنید.</p><div class="admin-subsections">'+currentGroup.items.map(([k,t])=>'<button class="admin-sub-card" onclick="admTab=\''+k+'\';go(\'admin\')"><strong>'+t+'</strong><span>ورود به بخش ←</span></button>').join('')+'</div>';return;}
+  const head='<div class="admin-section-head"><button class="admin-back" onclick="admTab=\'\';go(\'admin\')">← بازگشت به '+currentGroup.title+'</button><strong>'+currentItem[1]+'</strong><button class="admin-back" onclick="admGroup=\'\';admTab=\'\';go(\'admin\')">همه بخش‌ها</button></div>';
   let body='';
   if(admTab==='purchase'){const{d=[]}=await api('/admin/purchase-requests');
     body=d.map(r=>`<div class="card"><div class="row"><h3>${esc(r.full_name)}</h3><a class="badge" href="tel:${esc(r.contact_phone)}">📞 ${esc(r.contact_phone)}</a></div>${r.items.map(i=>`<p>${esc(i.title)} × ${fa(i.qty)} — ${money(i.price)}${i.note?' ('+esc(i.note)+')':''}</p>`).join('')}${r.note?`<p>توضیح کاربر: ${esc(r.note)}</p>`:''}
