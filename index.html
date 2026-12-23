@@ -570,9 +570,9 @@ async admin(){
   const P=U.permissions||[],can=k=>U.is_super_admin||P.includes(k);
   const groups=[
     {id:'library',title:'مدیریت کتابخانه',desc:'کتاب‌ها، موضوعات، کتاب‌های اعضا و دورهمی',icon:'📚',items:[['books','کتاب‌ها',can('library.manage')],['bookCats','موضوعات کتاب',can('library.manage')],['memberBooks','تأیید کتاب اعضا',can('library.manage')],['clubBooks','کتاب‌های دورهمی',can('library.manage')]]},
-    {id:'loans',title:'درخواست‌ها و امانت',desc:'خرید و درخواست کتاب، امانت، تمدید و جریمه',icon:'📖',items:[['purchase','درخواست‌های خرید',can('store.manage')||can('library.manage')],['breq','درخواست کتاب',can('library.manage')],['loan','درخواست امانت',can('library.manage')],['activeLoans','امانت‌های فعال',can('library.manage')],['extensions','تمدید امانت',can('library.manage')],['fines','جریمه‌ها',can('library.manage')]]},
+    {id:'loans',title:'درخواست‌ها و امانت',desc:'درخواست کتاب، امانت، تمدید و جریمه',icon:'📖',items:[['breq','درخواست کتاب',can('library.manage')],['loan','درخواست امانت',can('library.manage')],['activeLoans','امانت‌های فعال',can('library.manage')],['extensions','تمدید امانت',can('library.manage')],['fines','جریمه‌ها',can('library.manage')]]},
     {id:'cafe',title:'مدیریت کافه',desc:'منو و دسته‌بندی‌های کافه',icon:'☕',items:[['menu','منوی کافه',can('cafe.manage')],['cafeCats','دسته‌بندی‌های کافه',can('cafe.manage')]]},
-    {id:'store',title:'مدیریت فروشگاه',desc:'محصولات و دسته‌بندی‌های فروشگاه',icon:'🛍️',items:[['art','محصولات فروشگاه',can('store.manage')],['storeCats','دسته‌بندی‌های فروشگاه',can('store.manage')]]},
+    {id:'store',title:'مدیریت فروشگاه',desc:'محصولات، دسته‌بندی‌ها و درخواست‌های خرید',icon:'🛍️',items:[['art','محصولات فروشگاه',can('store.manage')],['storeCats','دسته‌بندی‌های فروشگاه',can('store.manage')],['purchase','درخواست‌های خرید',can('store.manage')||can('library.manage')]]},
     {id:'events',title:'مدیریت رویدادها',desc:'رویدادها و ثبت‌نام شرکت‌کنندگان',icon:'📅',items:[['events','رویدادها و ثبت‌نام‌ها',can('events.manage')]]},
     {id:'users',title:'مدیریت کاربران',desc:'سطح کاربری، نقش مدیریتی و تعیین دسترسی‌ها',icon:'👥',items:[['access','کاربران، سطوح و دسترسی‌ها',!!U.is_super_admin]]},
     {id:'loyalty',title:'امتیازها و جوایز',desc:'قوانین امتیازدهی، سطوح عضویت و جوایز',icon:'🏅',items:[['loyalty','امتیازها و جوایز',can('users.manage')&&can('store.manage')]]}
