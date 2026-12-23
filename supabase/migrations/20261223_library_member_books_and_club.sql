@@ -52,6 +52,11 @@ create policy member_loan_books_owner_insert
   on public.member_loan_books for insert to authenticated
   with check (owner_id = auth.uid() and status = 'pending' and reviewed_by is null);
 
+drop policy if exists member_loan_books_admin_read on public.member_loan_books;
+create policy member_loan_books_admin_read
+  on public.member_loan_books for select to authenticated
+  using (public.is_simorgh_admin());
+
 drop policy if exists member_loan_books_admin_update on public.member_loan_books;
 create policy member_loan_books_admin_update
   on public.member_loan_books for update to authenticated
@@ -117,6 +122,9 @@ create table if not exists public.book_club_books (
   created_by uuid references auth.users(id),
   created_at timestamptz not null default now()
 );
+
+alter table public.book_club_books add column if not exists session_title text;
+alter table public.book_club_books add column if not exists session_date date;
 
 create index if not exists book_club_books_type_created_idx
   on public.book_club_books(book_type, created_at desc);
