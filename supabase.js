@@ -217,10 +217,12 @@
     if(p==="/book-requests/my"&&method==="GET"){
       const {data,error}=await sb.from("book_requests").select("*").eq("user_id",uid).in("request_type",["suggestion","acquisition"]).order("created_at",{ascending:false});
       if(error) throw error;
-      return ok((data||[]).map(x=>({id:x.id,book_title:x.requested_title,author:x.requested_author,status:x.status,admin_note:x.admin_note,created_at:x.created_at})));
+      return ok((data||[]).map(x=>({id:x.id,book_title:x.requested_title,author:x.requested_author,status:x.status,admin_note:x.admin_note,request_kind:x.request_kind||"purchase",created_at:x.created_at})));
     }
     if(p==="/book-requests"&&method==="POST"){
-      await single("book_requests",{user_id:uid,request_type:"suggestion",requested_title:String(body.book_title||"").trim(),requested_author:body.author||null,message:body.description||null});
+      const requestKind=body.request_type==="loan"?"loan":"purchase";
+      const legacyType=requestKind==="loan"?"suggestion":"acquisition";
+      await single("book_requests",{user_id:uid,request_type:legacyType,request_kind:requestKind,requested_title:String(body.book_title||"").trim(),requested_author:body.author||null,message:body.description||null});
       return ok({ok:true});
     }
     if(p==="/events"&&method==="GET"){
@@ -347,7 +349,7 @@
     if(p==="/admin/book-requests"&&method==="GET"){
       const {data,error}=await sb.from("book_requests").select("*").in("request_type",["suggestion","acquisition"]).order("created_at",{ascending:false});if(error)throw error;
       const ids=[...new Set((data||[]).map(x=>x.user_id))];const {data:profiles,error:pe}=ids.length?await sb.from("profiles").select("id,display_name,phone").in("id",ids):{data:[],error:null};if(pe)throw pe;const pm=Object.fromEntries((profiles||[]).map(x=>[x.id,x]));
-      return ok((data||[]).map(x=>({id:x.id,book_title:x.requested_title,author:x.requested_author,description:x.message,full_name:pm[x.user_id]?.display_name||"",phone:pm[x.user_id]?.phone||"",status:x.status,admin_note:x.admin_note})));
+      return ok((data||[]).map(x=>({id:x.id,book_title:x.requested_title,author:x.requested_author,description:x.message,request_kind:x.request_kind||"purchase",full_name:pm[x.user_id]?.display_name||"",phone:pm[x.user_id]?.phone||"",status:x.status,admin_note:x.admin_note})));
     }
     m=p.match(/^\/admin\/book-requests\/([^/]+)$/);
     if(m&&method==="PUT"){
