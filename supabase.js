@@ -156,7 +156,7 @@
       if(p==="/events"){
         const {data,error}=await sb.from("events").select("*").eq("status","published").order("starts_at",{ascending:true}).order("id",{ascending:true}).range(pageOffset,pageOffset+pageLimit);
         if(error)throw error;
-        return ok((data||[]).map(e=>({id:e.id,title:e.title,description:e.description,event_date:e.starts_at,image_url:e.poster_path,location:e.location||"",capacity:e.capacity_people,required_teammates:e.required_teammates,event_type:e.event_type,registration_open:e.event_type==="timed"&&e.is_registration_open,mine:false,registered:0,points:e.award_points_when==="registration"?e.points_on_registration:e.award_points_when==="attendance"?e.points_on_attendance:0,rules_text:e.rules_text})));
+        return ok((data||[]).map(e=>({id:e.id,title:e.title,description:e.description,event_date:e.starts_at,image_url:e.poster_path,location:e.location||"",capacity:null,required_teammates:e.required_teammates,event_type:e.event_type,registration_open:e.event_type==="timed"&&e.is_registration_open,mine:false,registered:0,points:e.award_points_when==="registration"?e.points_on_registration:e.award_points_when==="attendance"?e.points_on_attendance:0,rules_text:e.rules_text})));
       }
       if(p==="/art"){
         const {data,error}=await sb.from("store_products").select("*,category:store_categories(name)").eq("is_available",true).order("name",{ascending:true}).order("id",{ascending:true}).range(pageOffset,pageOffset+pageLimit);
