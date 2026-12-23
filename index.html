@@ -200,6 +200,61 @@ body{transition:background-image .15s ease}
 .admin-user-row small{direction:ltr;color:#68736c;font-size:12px}
 .admin-user-row b{font-size:11px;color:#956323;white-space:nowrap}
 .admin-user-detail{margin:8px 0 14px!important}
+
+/* Member account refresh: compact membership card, vertical level ladder and closed accordions */
+.membership-card{padding:16px 17px 14px!important;background:linear-gradient(145deg,#164d49,#092e32)!important;border:1px solid #c9a45f!important;border-radius:19px!important;color:#fff4dc!important;box-shadow:0 8px 22px #123b3520}
+.membership-card-top,.membership-identity,.membership-card-bottom,.membership-progress-heading,.membership-progress-meta{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.membership-identity{justify-content:flex-start;min-width:0}
+.membership-avatar{width:52px;height:52px;min-width:52px;border-radius:50%;object-fit:cover;border:2px solid #d9b76e}
+.membership-avatar-placeholder{display:grid;place-items:center;background:#f2e4c8;color:#15534d;font-size:23px}
+.membership-identity>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.membership-name{font-size:16px;overflow-wrap:anywhere}
+.membership-identity small,.membership-card-bottom small{color:#e4d5b5;font-size:11px}
+.membership-status .badge{white-space:nowrap}
+.membership-card-bottom{border-top:1px solid #ffffff28;margin-top:15px;padding-top:11px}
+.membership-card-bottom>div:first-child{display:flex;flex-direction:column;gap:4px}
+.membership-card .code{font-size:15px;letter-spacing:2px;color:#f0ce86!important;margin:0}
+.membership-role .badge{background:#ffffff18;color:#fff0ce;border:1px solid #ffffff30}
+.membership-progress-card{background:#fffaf0;border:1px solid #dfcda9;border-radius:18px;padding:15px 15px 13px;margin:0 0 13px;box-shadow:0 4px 14px #5b45200c;color:#24423b}
+.membership-progress-heading{align-items:flex-start;margin-bottom:13px}
+.membership-progress-heading>div:first-child{min-width:0}
+.membership-progress-heading small,.membership-xp small{font-size:11px;color:#77796d}
+.membership-progress-heading h3{font-size:19px;margin:3px 0 0;color:#15534d}
+.membership-xp{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.membership-xp b{font-size:20px;color:#9a6b27}
+.membership-progress-track{height:9px;background:#e9dfcc;border-radius:20px;overflow:hidden}
+.membership-progress-fill{height:100%;background:linear-gradient(90deg,#c39a53,#e2c47d);border-radius:20px;transition:width .35s ease}
+.membership-progress-meta{font-size:11px;margin-top:7px;color:#656b60}
+.membership-progress-meta b{color:#936727}
+.membership-ladder-title{font-size:13px;font-weight:800;color:#174c45;margin:17px 0 10px}
+.membership-ladder{position:relative;display:flex;flex-direction:column;gap:8px;padding:2px 0}
+.membership-step{position:relative;display:flex;align-items:center;gap:9px;min-height:48px;padding:7px 10px;border:1px solid #e6dcc9;border-radius:12px;background:#f8f2e6;margin-inline-start:calc(var(--step-index)*7px)}
+.membership-step:not(:last-child):after{content:"";position:absolute;right:22px;top:100%;height:9px;border-right:2px solid #d8c7a6}
+.membership-step-mark{width:27px;height:27px;min-width:27px;border-radius:50%;display:grid;place-items:center;background:#e7dfd0;color:#817b6e;font-size:13px;font-weight:900}
+.membership-step-copy{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.membership-step-copy b{font-size:12px;color:#5e6259}
+.membership-step-copy small{font-size:10px;color:#858579}
+.membership-step-state{font-size:9px;color:#858579;white-space:nowrap}
+.membership-step.completed{background:#edf4ec;border-color:#c7d9c4}
+.membership-step.completed .membership-step-mark{background:#2e6b55;color:#fff}
+.membership-step.completed .membership-step-copy b{color:#285a49}
+.membership-step.current{background:#fff5df;border:1.5px solid #c49a55;box-shadow:0 3px 10px #b78b3b18}
+.membership-step.current .membership-step-mark{background:#bd914b;color:#fff}
+.membership-step.current .membership-step-copy b,.membership-step.current .membership-step-state{color:#8b6025;font-weight:800}
+.membership-spendable{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e8ddc8;margin-top:13px;padding-top:10px;font-size:12px;color:#62695e}
+.membership-spendable b{color:#15534d;font-size:14px}
+.account-accordion{padding:0!important;overflow:hidden;margin:0 0 10px!important;border:1px solid #ddcfb4!important;border-radius:15px!important;background:#fffaf0!important}
+.account-accordion-summary{display:flex;align-items:center;gap:8px;min-height:55px;padding:12px 14px;cursor:pointer;list-style:none;color:#174c45;font-weight:800}
+.account-accordion-summary::-webkit-details-marker{display:none}
+.account-accordion-summary:after{content:"＋";margin-inline-start:auto;color:#9a702f;font-size:19px}
+.account-accordion[open]>.account-accordion-summary:after{content:"−"}
+.account-accordion-summary span{font-size:13px}
+.account-accordion-summary small{font-size:10px;font-weight:400;color:#77796d}
+.account-accordion-content{padding:0 12px 13px;border-top:1px solid #eee3d0}
+.account-accordion-content>.sec:first-child{margin-top:12px}
+.account-accordion-content>.card{box-shadow:none}
+@media(max-width:380px){.membership-step{margin-inline-start:calc(var(--step-index)*4px);padding:7px}.membership-step-state{font-size:8px}.membership-progress-meta{font-size:10px}}
+
 </style>
 </head>
 <body>
@@ -523,13 +578,35 @@ async account(){
   const errBox=(r,label)=>r?.error?'<div class="empty">دریافت '+label+' با خطا مواجه شد: '+esc(r.error.message||'خطای نامشخص')+'</div>':'';
   const rewardCards=(rewards.data||[]).map(x=>{const can=spendable>=Number(x.points_cost)&&!(x.stock_quantity!==null&&Number(x.stock_quantity)<=0);return '<div class="card"><h3>'+esc(x.title)+'</h3><p>'+esc(x.description||'')+'</p><div class="row"><b class="price">'+fa(x.points_cost)+' امتیاز</b><button class="btn s" '+(can?'':'disabled')+' onclick="redeemReward(\''+x.id+'\')">'+(can?'دریافت جایزه':'امتیاز یا موجودی کافی نیست')+'</button></div>'+(x.stock_quantity!==null?'<p>موجودی: '+fa(x.stock_quantity)+'</p>':'')+'</div>'}).join('')||'<div class="empty">در حال حاضر جایزه‌ای ثبت نشده است.</div>';
   const redemptionRows=(redemptions.data||[]).map(x=>'<div class="row card"><span>'+esc(x.reward?.title||'جایزه')+'<small style="display:block;color:var(--mu)">'+when(x.created_at)+' · '+esc(x.status)+'</small></span><b>'+fa(x.points_cost)+'</b></div>').join('')||'<div class="empty">درخواستی ثبت نشده است.</div>';
-  $("main").innerHTML='<div class="mc"><div class="row"><div><b style="font-size:18px">'+esc(U.full_name)+'</b><p>'+esc(U.phone)+'</p>'+(U.username?'<small dir="ltr">@'+esc(U.username)+'</small>':'')+(U.bio?'<p>'+esc(U.bio)+'</p>':'')+'</div>'+(U.avatar_url?'<img src="'+esc(U.avatar_url)+'" style="width:66px;height:66px;border-radius:50%;object-fit:cover">':'<div class="ph" style="width:66px;height:66px;border-radius:50%">👤</div>')+'</div><p style="margin-top:8px">'+suspended+' '+badge(U.role==="admin"?(U.is_super_admin?"مدیر ارشد":"مدیر بخش"):"عضو")+'</p><div style="margin-top:10px;color:var(--gold);font-size:15px">کارت عضویت سیمرغ</div><div class="code">'+esc(U.member_code||"")+'</div><div class="row" style="margin-top:12px"><span>سطح عضویت: '+esc(levelName)+'</span><b>تخفیف: '+fa(discount)+'٪</b></div><div class="row" style="margin-top:8px"><span>امتیاز پیشرفت عضویت</span><b>'+fa(membershipPoints)+'</b></div><div style="height:9px;background:var(--bd);border-radius:9px;overflow:hidden;margin-top:7px"><div style="height:100%;width:'+(nextTier?Math.max(0,Math.min(100,Math.round((membershipPoints-Number(tier?.min_points||0))/Math.max(1,Number(nextTier.min_points)-Number(tier?.min_points||0))*100))):100)+'%;background:var(--gold);border-radius:9px"></div></div><div class="row" style="margin-top:6px"><span>امتیاز قابل‌خرج</span><b>'+fa(spendable)+'</b></div>'+(nextTier?'<p style="margin-top:8px">تا سطح '+esc(nextTier.name)+'، '+fa(Math.max(0,Number(nextTier.min_points)-membershipPoints))+' امتیاز پیشرفت باقی مانده است.</p>':'<p style="margin-top:8px">به بالاترین سطح فعلی رسیده‌اید.</p>')+'</div>'+
-  '<button class="menu" onclick="editProfile()">'+ic("account")+'<span>مشخصات و تنظیمات حساب</span>‹</button><button class="menu" onclick="go(\'mine\')">'+ic("receipt")+'<span>سوابق و درخواست‌های من</span>‹</button><button class="menu" onclick="go(\'notifs\')">'+ic("bell")+'<span>اعلان‌ها</span>‹</button>'+
-  '<details class="card"><summary class="sec">امتیازها و جوایز</summary>'+errBox(rewards,'جوایز')+errBox(redemptions,'درخواست‌های جایزه')+'<div class="sec">جوایز و خدمات قابل دریافت</div>'+rewardCards+
-  '<div class="sec">درخواست‌های جایزه من</div>'+redemptionRows+'</details>'+
-  '<details class="card" open><summary class="sec">کتابخانه من</summary>'+errBox(loans,'امانت‌ها')+errBox(extensions,'درخواست‌های تمدید')+loanGroup('امانت‌های دارای تأخیر',loanGroups.overdue)+loanGroup('نزدیک موعد تحویل',loanGroups.soon)+loanGroup('امانت‌های فعال',loanGroups.active)+'</details>'+
-  '<details class="card"><summary class="sec">پرونده‌های دیرکرد و رسیدگی</summary>'+errBox(cases,'پرونده‌ها')+((cases.data||[]).map(x=>'<div class="card"><div class="row"><b>'+esc(x.title||'پرونده دیرکرد امانت')+'</b>'+badge(({pending_review:'در انتظار بررسی مدیر',awaiting_member:'در انتظار اقدام شما',member_responded:'پاسخ ثبت شده',pending_confirmation:'در انتظار تأیید مدیر',settled:'تعیین تکلیف و بسته شده',cancelled:'لغو شده'})[x.status]||x.status)+'</div>'+(x.admin_decision?'<p>'+esc(x.admin_decision)+'</p>':'')+(x.admin_message?'<p>پیام مدیر: '+esc(x.admin_message)+'</p>':'')+(x.due_at?'<p>مهلت اقدام: '+when(x.due_at)+'</p>':'')+((x.settlements||[]).map(z=>'<p>• '+esc(({cash:'پرداخت نقدی',compensatory_activity:'فعالیت جبرانی',damage_compensation:'جبران خسارت',membership_deduction:'کسر امتیاز عضویت',spendable_deduction:'کسر اعتبار قابل‌مصرف',other:'روش دیگر'})[z.settlement_type]||z.settlement_type)+(z.amount?' · '+fa(z.amount)+' تومان':'')+(z.points_amount?' · '+fa(z.points_amount)+' امتیاز':'')+(z.description?' · '+esc(z.description):'')+'</p>').join(''))+(x.member_message?'<p>پاسخ شما: '+esc(x.member_message)+'</p>':'')+(x.status==='awaiting_member'?'<label>پاسخ یا توضیح شما</label><textarea id="penalty_reply_'+x.id+'" rows="2" placeholder="اقدام انجام‌شده یا توضیح خود را بنویسید"></textarea><button class="btn s" onclick="respondPenaltyCase(\''+x.id+'\')">ارسال پاسخ به مدیر</button>':'')+'</div>').join('')||'<div class="empty">پرونده‌ای برای شما ثبت نشده است.</div>')+'</details>'+
-  '<details class="card"><summary class="sec">سوابق امتیاز</summary>'+errBox(points,'تراکنش‌های امتیاز')+'<div class="sec">تراکنش‌های اخیر</div>'+((points.data||[]).map(x=>'<div class="row card"><span>'+esc(x.description||x.reason_code)+'</span><b style="color:'+(x.points_delta<0?'var(--bad)':'var(--ok)')+'">'+(x.points_delta>0?'+':'')+fa(x.points_delta)+'</b></div>').join("")||'<div class="empty">هنوز تراکنش امتیازی ندارید</div>')+'</details>'+
+  const levelRows=(levels.data||[]);
+  let currentLevelIndex=-1;
+  levelRows.forEach((item,index)=>{if(membershipPoints>=Number(item.min_points||0))currentLevelIndex=index});
+  const currentLevel=currentLevelIndex>=0?levelRows[currentLevelIndex]:null;
+  const upcomingLevel=levelRows[currentLevelIndex+1]||levelRows[0]||null;
+  const progressStart=currentLevel?Number(currentLevel.min_points||0):0;
+  const progressEnd=upcomingLevel?Number(upcomingLevel.min_points||0):progressStart;
+  const progressPercent=upcomingLevel?Math.max(0,Math.min(100,Math.round((membershipPoints-progressStart)/Math.max(1,progressEnd-progressStart)*100))):100;
+  const remainingPoints=upcomingLevel?Math.max(0,progressEnd-membershipPoints):0;
+  const ladderHtml=levelRows.map((item,index)=>{
+    const achieved=membershipPoints>=Number(item.min_points||0),current=index===currentLevelIndex;
+    const state=achieved?'completed':(current?'current':'locked'),symbol=achieved?'✓':(current?'●':'○');
+    return '<div class="membership-step '+state+'" style="--step-index:'+index+'"><span class="membership-step-mark">'+symbol+'</span><div class="membership-step-copy"><b>'+esc(item.name)+'</b><small>حداقل '+fa(item.min_points)+' امتیاز پیشرفت</small></div><span class="membership-step-state">'+(achieved?'تکمیل‌شده':(current?'سطح فعلی':'قفل'))+'</span></div>';
+  }).join('')||'<div class="empty">سطحی برای عضویت تعریف نشده است.</div>';
+  const profileAvatar=U.avatar_url?'<img src="'+esc(U.avatar_url)+'" class="membership-avatar">':'<div class="membership-avatar membership-avatar-placeholder">👤</div>';
+  $("main").innerHTML=
+  '<section class="mc membership-card"><div class="membership-card-top"><div class="membership-identity">'+profileAvatar+'<div><b class="membership-name">'+esc(U.full_name)+'</b><small>'+esc(U.phone)+'</small></div></div><div class="membership-status">'+suspended+'</div></div>'+
+  '<div class="membership-card-bottom"><div><small>کارت عضویت سیمرغ</small><b class="code">'+esc(U.member_code||"—")+'</b></div><div class="membership-role">'+badge(U.role==="admin"?(U.is_super_admin?"مدیر ارشد":"مدیر بخش"):"عضو")+'</div></div></section>'+
+  '<section class="membership-progress-card"><div class="membership-progress-heading"><div><small>سطح فعلی</small><h3>'+esc(currentLevel?.name||'هنوز به سطح اول نرسیده‌اید')+'</h3></div><div class="membership-xp"><b>'+fa(membershipPoints)+'</b><small>امتیاز پیشرفت</small></div></div>'+
+  '<div class="membership-progress-track"><div class="membership-progress-fill" style="width:'+progressPercent+'%"></div></div>'+
+  '<div class="membership-progress-meta">'+(upcomingLevel?'<span>هدف بعدی: '+esc(upcomingLevel.name)+'</span><b>'+fa(remainingPoints)+' امتیاز باقی‌مانده</b>':'<span>بالاترین سطح عضویت</span><b>مسیر تکمیل شده</b>')+'</div>'+
+  '<div class="membership-ladder-title">مسیر ارتقای عضویت</div><div class="membership-ladder">'+ladderHtml+'</div>'+
+  '<div class="membership-spendable"><span>اعتبار قابل‌خرج</span><b>'+fa(spendable)+' امتیاز</b></div></section>'+
+  '<details class="account-accordion card"><summary class="account-accordion-summary"><span>مشخصات و تنظیمات حساب</span><small>ویرایش اطلاعات و رمز عبور</small></summary><div class="account-accordion-content"><button class="btn o" onclick="editProfile()">ویرایش مشخصات و تنظیمات حساب</button></div></details>'+
+  '<button class="menu" onclick="go(\'mine\')">'+ic("receipt")+'<span>سوابق و درخواست‌های من</span>‹</button><button class="menu" onclick="go(\'notifs\')">'+ic("bell")+'<span>اعلان‌ها</span>‹</button>'+
+  '<details class="account-accordion card"><summary class="account-accordion-summary"><span>کتابخانه من</span><small>امانت‌ها و وضعیت تحویل</small></summary><div class="account-accordion-content">'+errBox(loans,'امانت‌ها')+errBox(extensions,'درخواست‌های تمدید')+loanGroup('امانت‌های دارای تأخیر',loanGroups.overdue)+loanGroup('نزدیک موعد تحویل',loanGroups.soon)+loanGroup('امانت‌های فعال',loanGroups.active)+'</div></details>'+
+  '<details class="account-accordion card"><summary class="account-accordion-summary"><span>امتیازها و جوایز</span><small>جوایز قابل دریافت و درخواست‌ها</small></summary><div class="account-accordion-content">'+errBox(rewards,'جوایز')+errBox(redemptions,'درخواست‌های جایزه')+'<div class="sec">جوایز و خدمات قابل دریافت</div>'+rewardCards+'<div class="sec">درخواست‌های جایزه من</div>'+redemptionRows+'</div></details>'+
+  '<details class="account-accordion card"><summary class="account-accordion-summary"><span>سوابق امتیاز</span><small>تراکنش‌های اخیر امتیاز</small></summary><div class="account-accordion-content">'+errBox(points,'تراکنش‌های امتیاز')+'<div class="sec">تراکنش‌های اخیر</div>'+((points.data||[]).map(x=>'<div class="row card"><span>'+esc(x.description||x.reason_code)+'</span><b style="color:'+(x.points_delta<0?'var(--bad)':'var(--ok)')+'">'+(x.points_delta>0?'+':'')+fa(x.points_delta)+'</b></div>').join("")||'<div class="empty">هنوز تراکنش امتیازی ندارید</div>')+'</div></details>'+
+  '<details class="account-accordion card"><summary class="account-accordion-summary"><span>پرونده‌ها و رسیدگی‌ها</span><small>پیام‌ها و وضعیت پرونده‌های شما</small></summary><div class="account-accordion-content">'+errBox(cases,'پرونده‌ها')+((cases.data||[]).map(x=>'<div class="card"><div class="row"><b>'+esc(x.title||'پرونده دیرکرد امانت')+'</b>'+badge(({pending_review:'در انتظار بررسی مدیر',awaiting_member:'در انتظار اقدام شما',member_responded:'پاسخ ثبت شده',pending_confirmation:'در انتظار تأیید مدیر',settled:'تعیین تکلیف و بسته شده',cancelled:'لغو شده'})[x.status]||x.status)+'</div>'+(x.admin_decision?'<p>'+esc(x.admin_decision)+'</p>':'')+(x.admin_message?'<p>پیام مدیر: '+esc(x.admin_message)+'</p>':'')+(x.due_at?'<p>مهلت اقدام: '+when(x.due_at)+'</p>':'')+((x.settlements||[]).map(z=>'<p>• '+esc(({cash:'پرداخت نقدی',compensatory_activity:'فعالیت جبرانی',damage_compensation:'جبران خسارت',membership_deduction:'کسر امتیاز عضویت',spendable_deduction:'کسر اعتبار قابل‌مصرف',other:'روش دیگر'})[z.settlement_type]||z.settlement_type)+(z.amount?' · '+fa(z.amount)+' تومان':'')+(z.points_amount?' · '+fa(z.points_amount)+' امتیاز':'')+(z.description?' · '+esc(z.description):'')+'</p>').join(''))+(x.member_message?'<p>پاسخ شما: '+esc(x.member_message)+'</p>':'')+(x.status==='awaiting_member'?'<label>پاسخ یا توضیح شما</label><textarea id="penalty_reply_'+x.id+'" rows="2" placeholder="اقدام انجام‌شده یا توضیح خود را بنویسید"></textarea><button class="btn s" onclick="respondPenaltyCase(\''+x.id+'\')">ارسال پاسخ به مدیر</button>':'')+'</div>').join('')||'<div class="empty">پرونده‌ای برای شما ثبت نشده است.</div>')+'</div></details>'+
   (U.role==="admin"?'<button class="menu" onclick="go(\'admin\')">'+ic("settings")+'<span>پنل مدیریت</span>‹</button>':"")+'<button class="btn r" onclick="logout()">خروج از حساب</button>';
 },
 async mine(){
