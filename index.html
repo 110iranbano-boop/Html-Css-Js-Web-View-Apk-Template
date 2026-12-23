@@ -172,6 +172,21 @@ body{transition:background-image .15s ease}
 .admin-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}.admin-section-head .admin-back{margin:0}
 @media(max-width:380px){.admin-groups{grid-template-columns:1fr}.admin-group-card{min-height:130px}}
 
+/* Storefront category, product detail and image viewer */
+.store-category-card{display:block;width:100%;text-align:right;cursor:pointer}
+.store-category-card img,.store-category-card .ph{height:135px;object-fit:cover}
+.store-product-card{cursor:pointer;text-align:right}
+.store-product-card img,.store-product-card .ph{height:145px;object-fit:cover}
+.store-product-card .btn{cursor:pointer}
+.store-detail-image{width:100%;max-height:330px;object-fit:contain;border-radius:14px;background:#eee4d0;cursor:zoom-in}
+.store-image-viewer{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.96);display:flex;align-items:center;justify-content:center;padding:18px}
+.store-image-viewer img{max-width:100%;max-height:100%;object-fit:contain}
+.store-image-viewer button{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:44px;height:44px;border:1px solid #fff8;border-radius:50%;background:#222;color:#fff;font-size:24px}
+.store-tools{display:grid;grid-template-columns:1fr 145px;gap:8px;margin:12px 0}
+.admin-store-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.admin-store-item{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:center}
+.admin-store-item img,.admin-store-item .ph{width:76px;height:76px;object-fit:cover;border-radius:12px;margin:0}
+@media(max-width:390px){.store-tools{grid-template-columns:1fr}.admin-store-toolbar{grid-template-columns:1fr}}
 /* Admin user accordion and compact member rows */
 .admin-user-group{margin:10px 0;border:1px solid #d2b77e;border-radius:15px;background:#fff8eb;overflow:hidden}
 .admin-user-group-summary{display:flex;align-items:center;gap:8px;padding:14px;color:#174e49;font-weight:800;cursor:pointer;list-style:none}
@@ -356,6 +371,40 @@ function toggleMoreMenu(){
  box.innerHTML=items.map(([p,t])=>`<button onclick="document.getElementById('moreMenu').remove();go('${p}')">${t}</button>`).join('');
  document.body.appendChild(box);
 }
+function renderStorefront(){
+ const cats=cache.storeCategories||[],selectedId=Number(cache.artCat||0),selected=cats.find(x=>Number(x.id)===selectedId);
+ if(!selected){
+  $('main').innerHTML='<h2 class="admin-heading">فروشگاه سیمرغ</h2><p class="sub">برای مشاهده محصولات، یک دسته‌بندی را انتخاب کنید.</p><div class="grid">'+(cats.map(x=>'<button class="card store-category-card" onclick="cache.artCat='+Number(x.id)+';go(\'art\')">'+(x.image_url?img(x.image_url,'🎨'):'<div class="ph">🎨</div>')+'<h3>'+esc(x.name)+'</h3>'+(x.description?'<p>'+esc(x.description)+'</p>':'')+'</button>').join('')||'<div class="empty">دسته‌بندی‌ای ثبت نشده است.</div>')+'</div>';
+  return;
+ }
+ const products=(cache.artRows||[]).filter(x=>String(x.category||'')===String(selected.name));
+ const search=(cache.artSearch||'').trim().toLocaleLowerCase();
+ const filtered=products.filter(x=>!search||String(x.name||'').toLocaleLowerCase().includes(search)||String(x.description||'').toLocaleLowerCase().includes(search));
+ const sort=cache.artSort||'newest';
+ if(sort==='priceAsc')filtered.sort((a,b)=>Number(a.price||0)-Number(b.price||0));
+ if(sort==='priceDesc')filtered.sort((a,b)=>Number(b.price||0)-Number(a.price||0));
+ const SL={in_stock:'موجود',made_to_order:'ساخت بر اساس سفارش',out:'ناموجود'};
+ $('main').innerHTML='<button class="admin-back" onclick="cache.artCat=0;cache.artSearch=\'\';go(\'art\')">← بازگشت به دسته‌بندی‌ها</button><h2 class="admin-heading">'+esc(selected.name)+'</h2>'+(selected.description?'<p class="sub">'+esc(selected.description)+'</p>':'')+
+ '<div class="store-tools"><input type="search" placeholder="جست‌وجو در این دسته..." value="'+esc(cache.artSearch||'')+'" oninput="cache.artSearch=this.value;renderStorefront()"><select onchange="cache.artSort=this.value;renderStorefront()"><option value="newest" '+(sort==='newest'?'selected':'')+'>ترتیب پیش‌فرض</option><option value="priceAsc" '+(sort==='priceAsc'?'selected':'')+'>ارزان‌تر</option><option value="priceDesc" '+(sort==='priceDesc'?'selected':'')+'>گران‌تر</option></select></div>'+
+ '<div class="grid">'+(filtered.map(x=>'<button class="card store-product-card" onclick="showStoreProduct(\''+String(x.id)+'\')">'+img(x.image_url,'🎨')+'<h3>'+esc(x.name)+'</h3><div class="price">'+money(x.price)+'</div><p>'+esc(SL[x.stock_status]||'وضعیت نامشخص')+'</p><span class="badge">مشاهده جزئیات ←</span></button>').join('')||'<div class="empty">محصولی در این دسته پیدا نشد.</div>')+'</div>'+loadMoreButton('art');
+}
+function showStoreProduct(id){
+ const x=(cache.artRows||[]).find(v=>String(v.id)===String(id));if(!x)return;
+ const SL={in_stock:'موجود',made_to_order:'ساخت بر اساس سفارش',out:'ناموجود'};
+ const disabled=x.stock_status==='out';
+ openM('<div class="row"><h2>'+esc(x.name)+'</h2><button class="admin-back" onclick="closeM()">بستن</button></div>'+
+ (x.image_url?'<img class="store-detail-image" src="'+esc(x.image_url)+'" alt="'+esc(x.name)+'" onclick="openStoreImage(\''+esc(x.image_url)+'\')">':'<div class="ph">🎨</div>')+
+ '<p class="price" style="font-size:18px;margin:10px 0">'+money(x.price)+'</p><p>'+badge(SL[x.stock_status]||'وضعیت نامشخص',x.stock_status==='in_stock'?'ok':x.stock_status==='out'?'no':'')+(x.allow_custom?' '+badge('امکان سفارشی‌سازی'):'')+'</p>'+
+ (x.description?'<div class="sec">توضیحات محصول</div><p style="white-space:pre-wrap">'+esc(x.description)+'</p>':'')+
+ '<button class="btn" '+(disabled?'disabled':'')+' onclick="addCart(\'art\','+Number(x.id)+')">'+(disabled?'فعلاً ناموجود':'افزودن به سبد خرید')+'</button>');
+}
+function openStoreImage(url){
+ const old=$('storeImageViewer');if(old)old.remove();
+ const v=document.createElement('div');v.id='storeImageViewer';v.className='store-image-viewer';
+ v.innerHTML='<button type="button" aria-label="بستن" onclick="closeStoreImage()">×</button><img src="'+esc(url)+'" alt="تصویر محصول">';
+ v.addEventListener('click',e=>{if(e.target===v)closeStoreImage()});document.body.appendChild(v);
+}
+function closeStoreImage(){$('storeImageViewer')?.remove()}
 function saveCart(){if(!U)return;localStorage.setItem('cart_'+U.id,JSON.stringify(cart));refreshBadges()}
 async function refreshBadges(){
   if(!U){$('cb').classList.add('hidden');$('nb').classList.add('hidden');return;}
@@ -434,13 +483,8 @@ async art(){
   const [a,c]=await Promise.all([pageCacheFresh('art')?{ok:true,d:cache.artRows}:api('/art?offset=0&limit='+PAGE_SIZE,{skipCache:true}),api('/store-categories')]);
   if(!a.ok||!c.ok)return $('main').innerHTML='<div class="empty">فروشگاه بارگذاری نشد</div>';
   if(!pageCacheFresh('art')){cache.artRows=(a.d||[]).slice(0,PAGE_SIZE);cache.pageTimes=cache.pageTimes||{};cache.pageTimes.art=Date.now();cache.hasMore=cache.hasMore||{};cache.hasMore.art=(a.d||[]).length>PAGE_SIZE;}
-  cache.art=cache.artRows;const cats=c.d||[],selected=cats.find(x=>x.id===cache.artCat)?.name||'همه';
-  const tabs='<div class="tabs"><button class="'+(selected==='همه'?'on':'')+'" onclick="cache.artCat=0;go(&quot;art&quot;)">همه</button>'+cats.map(x=>'<button class="'+(selected===x.name?'on':'')+'" onclick="cache.artCat='+x.id+';go(&quot;art&quot;)">'+esc(x.name)+'</button>').join('')+'</div>';
-  const categoryCards=selected==='همه'?'<div class="grid">'+cats.map(x=>'<button class="card" onclick="cache.artCat='+x.id+';go(&quot;art&quot;)">'+(x.image_url?img(x.image_url,'🎨'):'<div class="ph">🎨</div>')+'<h3>'+esc(x.name)+'</h3><p>'+esc(x.description||'')+'</p></button>').join('')+'</div>':'';
-  const SL={in_stock:'موجود',made_to_order:'ساخت بر اساس سفارش',out:'ناموجود'};
-  const products=cache.artRows.filter(i=>selected==='همه'||i.category===selected);
-  const cards=products.map(i=>'<div class="card">'+img(i.image_url,'🎨')+'<h3>'+esc(i.name)+'</h3><div class="price">'+money(i.price)+'</div><p>'+SL[i.stock_status]+(i.allow_custom?' · سفارشی‌سازی':'')+'</p><button class="btn s" '+(i.stock_status==='out'?'disabled':'')+' onclick="addCart(\'art\','+i.id+')">افزودن به سبد</button></div>').join('')||'<div class="empty">محصولی در این موضوع ثبت نشده است</div>';
-  $('main').innerHTML=tabs+categoryCards+'<div class="grid">'+cards+'</div>'+loadMoreButton('art');
+  cache.art=cache.artRows;cache.storeCategories=(c.d||[]).slice().sort((x,y)=>Number(x.sort||0)-Number(y.sort||0));
+  renderStorefront();
 },
 cart(){
   if(!U)return go('account');
@@ -539,11 +583,11 @@ async admin(){
   if(!admTab||!currentItem){$('main').innerHTML='<button class="admin-back" onclick="admGroup=\'\';admTab=\'\';go(\'admin\')">← بازگشت به پنل مدیریت</button><h2 class="admin-heading">'+currentGroup.icon+' '+currentGroup.title+'</h2><p class="sub admin-intro">یکی از بخش‌های زیر را انتخاب کنید.</p><div class="admin-subsections">'+currentGroup.items.map(([k,t])=>'<button class="admin-sub-card" onclick="admTab=\''+k+'\';go(\'admin\')"><strong>'+t+'</strong><span>ورود به بخش ←</span></button>').join('')+'</div>';return;}
   const head='<div class="admin-section-head"><button class="admin-back" onclick="admTab=\'\';go(\'admin\')">← بازگشت به '+currentGroup.title+'</button><strong>'+currentItem[1]+'</strong><button class="admin-back" onclick="admGroup=\'\';admTab=\'\';go(\'admin\')">همه بخش‌ها</button></div>';
   let body='';
-  if(admTab==='purchase'){const{d=[]}=await api('/admin/purchase-requests');
-    body=d.map(r=>`<div class="card"><div class="row"><h3>${esc(r.full_name)}</h3><a class="badge" href="tel:${esc(r.contact_phone)}">📞 ${esc(r.contact_phone)}</a></div>${r.items.map(i=>`<p>${esc(i.title)} × ${fa(i.qty)} — ${money(i.price)}${i.note?' ('+esc(i.note)+')':''}</p>`).join('')}${r.note?`<p>توضیح کاربر: ${esc(r.note)}</p>`:''}
+  if(admTab==='purchase'){const{d=[]}=await api('/admin/purchase-requests');cache.adminPurchaseRequests=d;
+    body='<label>نوع درخواست</label><select id="adminPurchaseType" onchange="filterAdminPurchaseRequests()"><option value="all">همه درخواست‌ها</option><option value="art">محصولات هنری</option><option value="book">کتاب‌ها</option></select><div id="adminPurchaseList">'+d.map(r=>`<div class="card"><div class="row"><h3>${esc(r.full_name)}</h3><a class="badge" href="tel:${esc(r.contact_phone)}">📞 ${esc(r.contact_phone)}</a></div>${r.items.map(i=>`<p>${esc(i.title)} × ${fa(i.qty)} — ${money(i.price)}${i.note?' ('+esc(i.note)+')':''}</p>`).join('')}${r.note?`<p>توضیح کاربر: ${esc(r.note)}</p>`:''}
     <select onchange="send('/admin/purchase-requests/${r.id}','PUT',{status:this.value}).then(x=>toast(x.ok?'وضعیت تغییر کرد':'خطا'))">${Object.entries(PST).map(([k,t])=>`<option value="${k}" ${k===r.status?'selected':''}>${t}</option>`).join('')}</select>
     <input placeholder="مبلغ نهایی (تومان)" inputmode="numeric" value="${r.final_price??''}" onchange="send('/admin/purchase-requests/${r.id}','PUT',{final_price:latin(this.value)}).then(x=>toast(x.ok?'ذخیره شد':'خطا'))" style="margin-top:6px">
-    <input placeholder="پیام برای کاربر" value="${esc(r.admin_note||'')}" onchange="send('/admin/purchase-requests/${r.id}','PUT',{admin_note:this.value}).then(x=>toast(x.ok?'ذخیره شد':'خطا'))" style="margin-top:6px"></div>`).join('')||'<div class="empty">درخواستی نیست</div>'}
+    <input placeholder="پیام برای کاربر" value="${esc(r.admin_note||'')}" onchange="send('/admin/purchase-requests/${r.id}','PUT',{admin_note:this.value}).then(x=>toast(x.ok?'ذخیره شد':'خطا'))" style="margin-top:6px"></div>`).join('')||'<div class="empty">درخواستی نیست</div>'+'</div>';filterAdminPurchaseRequests();}
   else if(admTab==='loan'){const{d=[]}=await api('/admin/loan-requests');
     body=d.map(r=>`<div class="card"><h3>${esc(r.book_title)}</h3><p>${esc(r.full_name)} · ${esc(r.phone)}</p>${r.status==='pending'?`<button class="btn s" onclick="loanSt(${r.id},'approved')">تأیید و ثبت تحویل</button> <button class="btn r s" onclick="loanSt(${r.id},'rejected')">رد</button>`:gb(r.status)}</div>`).join('')+
     `<div class="sec">بازگشت کتاب</div><p class="sub">برای ثبت بازگشت کتاب، تب «کتاب‌ها» را باز کنید.</p>`||'';}
@@ -635,14 +679,37 @@ async admin(){
       }
     }
   }
+  else if(admTab==='art'){
+    const{d=[]}=await api('/admin/art');cache.adm_art=d;
+    body='<button class="btn" onclick="admForm(\'art\')">+ افزودن محصول</button><div class="admin-store-toolbar"><input id="adminArtSearch" type="search" placeholder="جست‌وجوی نام محصول" oninput="filterAdminStoreProducts()"><select id="adminArtFilter" onchange="filterAdminStoreProducts()"><option value="">همه وضعیت‌ها</option><option value="in_stock">موجود</option><option value="made_to_order">سفارشی</option><option value="out">ناموجود</option></select></div><div id="adminArtList">'+(d.map(i=>'<div class="card admin-store-item" data-name="'+esc(i.name||'')+'" data-status="'+esc(i.stock_status||'')+'">'+(i.image_url?'<img src="'+esc(i.image_url)+'" alt="">':'<div class="ph">🎨</div>')+'<div><h3>'+esc(i.name)+'</h3><p>'+esc(i.category||'بدون دسته‌بندی')+'</p><p class="price">'+money(i.price)+'</p><p>'+({in_stock:'موجود',made_to_order:'ساخت سفارشی',out:'ناموجود'}[i.stock_status]||'وضعیت نامشخص')+'</p><button class="btn o s" onclick="admForm(\'art\','+i.id+')">ویرایش</button> '+(i.active?'<button class="btn r s" onclick="admOff(\'art\','+i.id+')">غیرفعال‌سازی</button>':badge('غیرفعال','no'))+'</div></div>').join('')||'<div class="empty">محصولی ثبت نشده است.</div>')+'</div>';
+  }
+  else if(admTab==='storeCats'){
+    const{d=[]}=await api('/admin/storeCats');cache.adm_storeCats=d;
+    body='<button class="btn" onclick="admForm(\'storeCats\')">+ افزودن دسته‌بندی</button>'+(d.map(i=>'<div class="card admin-store-item">'+(i.image_url?'<img src="'+esc(i.image_url)+'" alt="">':'<div class="ph">🗂️</div>')+'<div><h3>'+esc(i.name)+'</h3><p>'+esc(i.description||'')+'</p><p>ترتیب نمایش: '+fa(i.sort||0)+'</p><button class="btn o s" onclick="admForm(\'storeCats\','+i.id+')">ویرایش</button> '+(i.active?'<button class="btn r s" onclick="admOff(\'storeCats\','+i.id+')">غیرفعال‌سازی</button>':badge('غیرفعال','no'))+'</div></div>').join('')||'<div class="empty">دسته‌بندی‌ای ثبت نشده است.</div>');
+  }
   else{const{d=[]}=await api('/admin/'+admTab);cache['adm_'+admTab]=d;const nm=i=>i.name||i.title;
     body=`<button class="btn" onclick="admForm('${admTab}')">+ افزودن</button>`+d.map(i=>`<div class="card" style="margin-top:10px;${i.active?'':'opacity:.5'}"><div class="row"><h3>${esc(nm(i))}</h3>${i.active?'':badge('غیرفعال','no')}</div>
-    <button class="btn o s" onclick="admForm('${admTab}',${i.id})">ویرایش</button> 
-    ${admTab==='events'?`<button class="btn o s" onclick="regs(${i.id})">ثبت‌نام‌شده‌ها</button>`:''} ${i.active?`<button class="btn r s" onclick="admOff('${admTab}',${i.id})">غیرفعال</button>`:''}</div>`).join('')}
+    <button class="btn o s" onclick="admForm('${admTab}',${i.id})">ویرایش</button>
+    ${admTab==='events'? `<button class="btn o s" onclick="regs(${i.id})">ثبت‌نام‌شده‌ها</button>`:''} ${i.active?`<button class="btn r s" onclick="admOff('${admTab}',${i.id})">غیرفعال</button>`:''}</div>`).join('')}
+
   $('main').innerHTML=head+body;
 }};
 
 
+function filterAdminStoreProducts(){
+ const q=($('adminArtSearch')?.value||'').trim().toLocaleLowerCase(),status=$('adminArtFilter')?.value||'';
+ let visible=0;
+ document.querySelectorAll('#adminArtList .admin-store-item').forEach(row=>{
+  const show=(!q||(row.dataset.name||'').toLocaleLowerCase().includes(q))&&(!status||row.dataset.status===status);
+  row.style.display=show?'':'none';if(show)visible++;
+ });
+}
+function filterAdminPurchaseRequests(){
+ const type=$('adminPurchaseType')?.value||'all',rows=cache.adminPurchaseRequests||[];
+ const box=$('adminPurchaseList');if(!box)return;
+ const filtered=rows.filter(r=>type==='all'||(r.items||[]).some(i=>type==='art'?i.type==='art':i.type==='book'));
+ box.innerHTML=filtered.map(r=>'<div class="card"><div class="row"><h3>'+esc(r.full_name)+'</h3><a class="badge" href="tel:'+esc(r.contact_phone)+'">📞 '+esc(r.contact_phone)+'</a></div>'+(r.items||[]).filter(i=>type==='all'||i.type===type).map(i=>'<p>'+esc(i.title)+' × '+fa(i.qty)+' — '+money(i.price)+(i.note?' ('+esc(i.note)+')':'')+'</p>').join('')+(r.note?'<p>توضیح کاربر: '+esc(r.note)+'</p>':'')+'<select onchange="send(\'/admin/purchase-requests/'+r.id+'\',\'PUT\',{status:this.value}).then(x=>toast(x.ok?\'وضعیت تغییر کرد\':\'خطا\'))">'+Object.entries(PST).map(([k,t])=>'<option value="'+k+'" '+(k===r.status?'selected':'')+'>'+t+'</option>').join('')+'</select><input placeholder="مبلغ نهایی (تومان)" inputmode="numeric" value="'+(r.final_price??'')+'" onchange="send(\'/admin/purchase-requests/'+r.id+'\',\'PUT\',{final_price:latin(this.value)}).then(x=>toast(x.ok?\'ذخیره شد\':\'خطا\'))" style="margin-top:6px"><input placeholder="پیام برای کاربر" value="'+esc(r.admin_note||'')+'" onchange="send(\'/admin/purchase-requests/'+r.id+'\',\'PUT\',{admin_note:this.value}).then(x=>toast(x.ok?\'ذخیره شد\':\'خطا\'))" style="margin-top:6px"></div>').join('')||'<div class="empty">درخواستی با این نوع وجود ندارد.</div>';
+}
 function toggleAdminUserDetails(id){
  const detail=$('admin_user_detail_'+id);if(!detail)return;
  const opening=detail.classList.contains('hidden');
