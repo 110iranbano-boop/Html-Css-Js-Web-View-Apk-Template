@@ -582,13 +582,13 @@ async account(){
   let currentLevelIndex=-1;
   levelRows.forEach((item,index)=>{if(membershipPoints>=Number(item.min_points||0))currentLevelIndex=index});
   const currentLevel=currentLevelIndex>=0?levelRows[currentLevelIndex]:null;
-  const upcomingLevel=levelRows[currentLevelIndex+1]||levelRows[0]||null;
+  const upcomingLevel=levelRows[currentLevelIndex+1]||(currentLevelIndex<0?levelRows[0]:null);
   const progressStart=currentLevel?Number(currentLevel.min_points||0):0;
   const progressEnd=upcomingLevel?Number(upcomingLevel.min_points||0):progressStart;
   const progressPercent=upcomingLevel?Math.max(0,Math.min(100,Math.round((membershipPoints-progressStart)/Math.max(1,progressEnd-progressStart)*100))):100;
   const remainingPoints=upcomingLevel?Math.max(0,progressEnd-membershipPoints):0;
   const ladderHtml=levelRows.map((item,index)=>{
-    const achieved=membershipPoints>=Number(item.min_points||0),current=index===currentLevelIndex;
+    const achieved=membershipPoints>=Number(item.min_points||0),current=index===currentLevelIndex||(currentLevelIndex<0&&index===0);
     const state=achieved?'completed':(current?'current':'locked'),symbol=achieved?'✓':(current?'●':'○');
     return '<div class="membership-step '+state+'" style="--step-index:'+index+'"><span class="membership-step-mark">'+symbol+'</span><div class="membership-step-copy"><b>'+esc(item.name)+'</b><small>حداقل '+fa(item.min_points)+' امتیاز پیشرفت</small></div><span class="membership-step-state">'+(achieved?'تکمیل‌شده':(current?'سطح فعلی':'قفل'))+'</span></div>';
   }).join('')||'<div class="empty">سطحی برای عضویت تعریف نشده است.</div>';
