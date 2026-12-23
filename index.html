@@ -146,6 +146,21 @@ button:active{transform:scale(.985)}
 /* Background images are applied after decode; avoid fixed-background repaint cost on mobile. */
 body{background-attachment:scroll!important;background-repeat:no-repeat;background-position:center top;background-size:cover}
 body{transition:background-image .15s ease}
+
+/* Updates: topic hierarchy, uncropped forum images, event details and book cards */
+.topic-title{font-size:21px!important;font-weight:900;line-height:1.65;color:#104b46!important;margin:12px 0 8px;padding-bottom:8px;border-bottom:2px solid #c49a55}
+.forum-images{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.forum-images.one img{width:100%;max-height:360px;object-fit:contain}
+.forum-images.multi img{width:calc(33.333% - 6px);height:auto;max-height:130px;object-fit:contain}
+.topic-comments{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.comment-replies{margin:8px 0 0 14px;padding-inline-start:10px;border-inline-start:2px solid #d4b77e}
+.event-title{font-size:22px!important;font-weight:900!important;line-height:1.65;color:#104b46!important;margin:10px 0 8px}
+.book-cover{width:100%;height:150px;object-fit:contain!important;background:#eee4d0;border-radius:12px}
+.book-card{display:flex;gap:10px;align-items:flex-start}
+.book-card .book-cover{width:94px;min-width:94px;height:124px}
+.more-menu{position:fixed;bottom:76px;right:10px;left:10px;z-index:35;background:#fff8eb;border:1px solid #c49a55;border-radius:16px;padding:10px;box-shadow:0 8px 28px #0003}
+.more-menu button{display:block;width:100%;text-align:right;padding:12px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--tx)}
+.more-menu button:last-child{border-bottom:0}
 </style>
 </head>
 <body>
@@ -291,7 +306,7 @@ function boot(){
   $('nav').innerHTML=N.map(([k,i,t])=>'<button data-k="'+k+'" onclick="go(\''+k+'\')">'+ic(i)+t+'</button>').join('');
   go('home');refreshBadges();
 }
-const TITLES={home:'سیمرغ',cafe:'کافه‌کتاب',library:'کتابخانه',events:'رویدادها',forum:'تالار سیمرغ',art:'فروشگاه سیمرغ',cart:'سبد خرید',account:'حساب کاربری',notifs:'اعلان‌ها',mine:'درخواست‌های من',admin:'پنل مدیریت'};
+const TITLES={home:'سیمرغ',cafe:'کافه و خوراکی',library:'بخش کتاب',events:'رویدادها',forum:'تالار گفت‌وگو',art:'فروشگاه سیمرغ',cart:'سبد خرید',account:'حساب کاربری',notifs:'اعلان‌ها',mine:'درخواست‌های من',admin:'پنل مدیریت'};
 async function go(p,arg,force=false){
   if(!U&&['cart','mine','notifs','admin'].includes(p)){go('account');return;}
   page=p;document.body.dataset.pg=p;applyPageBackground(p);if(p==='library'&&arg)libTab=arg;
@@ -309,6 +324,7 @@ async function go(p,arg,force=false){
     if(page===p)$('main').innerHTML='<div class="card" style="border:1px solid var(--bad)"><h3 style="color:var(--bad)">بارگذاری این بخش ناموفق بود</h3><p>صفحه: '+esc(p)+'</p><p style="direction:ltr;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap">'+esc(message)+'</p><p class="sub">اتصال اینترنت و دسترسی حساب را بررسی کنید. سپس دوباره تلاش کنید.</p><button class="btn o s" onclick="go(\''+p+'\',undefined,true)">تلاش دوباره</button></div>';
   }
 }
+function toggleMoreMenu(){const old=$('moreMenu');if(old){old.remove();return;}const box=document.createElement('div');box.id='moreMenu';box.className='more-menu';box.innerHTML=[['events','رویدادها'],['forum','تالار گفت‌وگو'],['art','فروشگاه سیمرغ'],['account','حساب کاربری'],...(U?[['mine','درخواست‌های من'],['notifs','اعلان‌ها'],...(U.role==='admin'?[['admin','پنل مدیریت']]:[])]:[])].map(([p,t])=>'<button onclick="document.getElementById(\\'moreMenu\\')?.remove();go(\\''+p+'\\')">'+t+'</button>').join('');document.body.appendChild(box);}
 function saveCart(){if(!U)return;localStorage.setItem('cart_'+U.id,JSON.stringify(cart));refreshBadges()}
 async function refreshBadges(){
   if(!U){$('cb').classList.add('hidden');$('nb').classList.add('hidden');return;}
@@ -322,8 +338,7 @@ const list=(a,empty)=>a.length?a:`<div class="empty">${empty}</div>`;
 /* ---------- صفحه‌ها ---------- */
 const R={
 home(){
-  const all=[['cafe','cafe','کافه‌کتاب'],['library','library','کتابخانه'],['events','events','رویدادها'],['forum','forum','تاالر سیمرغ'],['art','art','فروشگاه سیمرغ'],['cart','cart','سبد خرید'],['request','request','درخواست کتاب'],['account','account','حساب کاربری']];
-  const S=U?all:all.filter(([k])=>!['cart','request'].includes(k));
+  const S=[['cafe','cafe','کافه و خوراکی'],['events','events','رویدادها'],['forum','forum','تالار گفت‌وگو'],['library','library','بخش کتاب'],['art','art','فروشگاه سیمرغ']];
   const seg=S.map(([k,i,t],n)=>{const a=n*2*Math.PI/S.length-Math.PI/2;
     return `<button class="seg" style="left:${50-37*Math.cos(a)}%;top:${50+37*Math.sin(a)}%" onclick="${k==='request'?"go('library','request')":`go('${k}')`}">${ic(i)}${t}</button>`}).join('');
   $('main').innerHTML=`<div class="brand"><img class="lg" src="img/logo-512.png" alt=""><div class="name">سیمرغ</div><p>فرهنگ، هنر، کتاب و تجربه</p></div>
@@ -342,30 +357,45 @@ async cafe(){
   /* کافه فقط نمایش منو است؛ سفارش‌گیری تعریف نشده است */
 },
 async library(){
-  const[b,l,c]=await Promise.all([pageCacheFresh('library')?{ok:true,d:cache.bookRows}:api('/books?offset=0&limit='+PAGE_SIZE,{skipCache:true}),(U?api('/loan-requests/my'):Promise.resolve({ok:true,d:[]})),api('/book-categories')]);
-  if(!b.ok)return $('main').innerHTML='<div class="empty">بارگذاری نشد</div>';
+  const [b,l,c,shared,club]=await Promise.all([
+    pageCacheFresh('library')?{ok:true,d:cache.bookRows}:api('/books?offset=0&limit='+PAGE_SIZE,{skipCache:true}),
+    U?api('/loan-requests/my'):Promise.resolve({ok:true,d:[]}),
+    api('/book-categories'),
+    sb.from('member_loan_books').select('*').eq('status','approved').order('created_at',{ascending:false}),
+    sb.from('book_club_books').select('*,session:book_club_sessions(title,session_date)').eq('is_active',true).order('created_at',{ascending:false})
+  ]);
+  if(!b.ok)return $('main').innerHTML='<div class="empty">بارگذاری کتاب‌ها ناموفق بود</div>';
   if(!pageCacheFresh('library')){cache.bookRows=(b.d||[]).slice(0,PAGE_SIZE);cache.pageTimes=cache.pageTimes||{};cache.pageTimes.library=Date.now();cache.hasMore=cache.hasMore||{};cache.hasMore.library=(b.d||[]).length>PAGE_SIZE;}
-  cache.books=cache.bookRows;cache.bookCats=c.ok?c.d:[];const pend=new Set((l.ok?l.d:[]).filter(x=>x.status==='pending').map(x=>x.book_id));
-  const T=[['sale','فروش کتاب'],['loan','امانی'],['request','درخواست کتاب']];
+  cache.books=cache.bookRows;cache.bookCats=c.ok?c.d:[];cache.memberLoanBooks=shared.error?[]:(shared.data||[]);cache.clubBooks=club.error?[]:(club.data||[]);
+  const pend=new Set((l.ok?l.d:[]).filter(x=>x.status==='pending').map(x=>x.book_id));
+  const T=[['sale','فروش'],['loan','امانت کتاب'],['club','دورهمی هفتگی کتاب']];
+  const requestForm='<div class="card"><h3>درخواست تهیه کتاب</h3><p>اگر کتاب موردنظرتان در فهرست نیست، درخواست خرید آن را ثبت کنید.</p><label>عنوان کتاب</label><input id="rt" placeholder="عنوان کتاب"><label>نویسنده یا ناشر</label><input id="ra" placeholder="اختیاری"><label>توضیحات</label><textarea id="rd" rows="2"></textarea><button class="btn" onclick="sendBookReq()">ثبت درخواست خرید</button></div>';
   let body='';
-  if(libTab==='sale')body=cache.bookRows.filter(x=>(x.type==='sale'||x.type==='both')&&(!cache.bookCat||x.category===cache.bookCat)).map(x=>`<div class="card">${x.image_url?img(x.image_url,'📚'):''}<div class="row"><h3>${esc(x.title)}</h3><span class="price">${money(x.price)}</span></div><p>${esc(x.author||'')}${x.category?' · '+esc(x.category):''}</p>${x.description?`<p>${esc(x.description)}</p>`:''}<button class="btn s" onclick="addCart('book',${x.id})">افزودن به سبد</button></div>`).join('')||'<div class="empty">کتابی برای فروش ثبت نشده است</div>';
-  if(libTab==='loan')body=cache.bookRows.filter(x=>(x.type==='loan'||x.type==='both')&&(!cache.bookCat||x.category===cache.bookCat)).map(x=>`<div class="card">${x.image_url?img(x.image_url,'📚'):''}<h3>${esc(x.title)}</h3><p>${esc(x.author||'')}</p>${x.description?`<p>${esc(x.description)}</p>`:''}${x.status!=='available'?badge('امانت داده شده','no'):pend.has(x.id)?badge('درخواست شما در حال بررسی است'):`<button class="btn s" onclick="reqLoan(${x.id})">درخواست امانت</button>`}</div>`).join('')||'<div class="empty">کتاب امانی ثبت نشده است</div>';
-  if(libTab==='request'&&!U){body='<div class="card"><h3>درخواست کتاب</h3><p>برای ثبت درخواست معرفی یا تهیه کتاب، ابتدا وارد حساب کاربری شوید.</p><button class="btn" onclick="requireLogin()">ورود یا ثبت‌نام</button></div>';}
-   else if(libTab==='request'){
-    const r=await api('/book-requests/my');
-    body=`<div class="card"><h3>کتابی می‌خواهید که در سیمرغ نیست؟</h3><label>عنوان کتاب</label><input id="rt"><label>نویسنده یا ناشر (اختیاری)</label><input id="ra"><label>توضیح (اختیاری)</label><textarea id="rd" rows="2"></textarea><button class="btn" onclick="sendBookReq()">ارسال درخواست</button></div>
-    <div class="sec">درخواست‌های کتاب من</div>`+((r.ok?r.d:[]).map(x=>`<div class="card"><h3>${esc(x.book_title)}</h3><p>${esc(x.author||'')}</p>${gb(x.status)}${x.admin_note?`<p>پاسخ مدیریت: ${esc(x.admin_note)}</p>`:''}</div>`).join('')||'<div class="empty">هنوز درخواستی ثبت نکرده‌اید</div>');
+  if(libTab==='sale'){
+    const rows=cache.bookRows.filter(x=>(x.type==='sale'||x.type==='both')&&(!cache.bookCat||x.category===cache.bookCat));
+    body=rows.map(x=>'<div class="card book-card">'+(x.image_url?'<img class="book-cover" src="'+esc(x.image_url)+'" alt="جلد '+esc(x.title)+'" loading="lazy">':'<div class="book-cover ph">📚</div>')+'<div style="flex:1"><h3>'+esc(x.title)+'</h3><p>'+esc(x.author||'')+'</p><p class="price">'+money(x.price)+'</p><button class="btn s" onclick="addCart(\\'book\\','+x.id+')">درخواست خرید</button><button class="btn o s" onclick="showBookDetails(\\'sale\\','+x.id+')">مشاهده جزئیات</button></div></div>').join('')||'<div class="empty">کتابی برای فروش ثبت نشده است</div>';
+    body+=requestForm;
+  } else if(libTab==='loan'){
+    const rows=cache.bookRows.filter(x=>(x.type==='loan'||x.type==='both')&&(!cache.bookCat||x.category===cache.bookCat));
+    body='<div class="sec">کتاب‌های امانی سیمرغ</div>'+rows.map(x=>'<div class="card book-card">'+(x.image_url?'<img class="book-cover" src="'+esc(x.image_url)+'" alt="جلد '+esc(x.title)+'" loading="lazy">':'<div class="book-cover ph">📚</div>')+'<div style="flex:1"><h3>'+esc(x.title)+'</h3><p>'+esc(x.author||'')+'</p><p>'+ (x.status==='available'?badge('موجود','ok'):badge('امانت داده شده','no'))+'</p>'+(x.status!=='available'?'' :pend.has(x.id)?badge('درخواست شما در حال بررسی است'):'<button class="btn s" onclick="reqLoan('+x.id+')">درخواست امانت</button>')+'<button class="btn o s" onclick="showBookDetails(\\'loan\\','+x.id+')">مشاهده جزئیات</button></div></div>').join('')||'<div class="empty">کتاب امانی سیمرغ ثبت نشده است</div>';
+    body+='<div class="sec">کتاب‌های اعضا برای امانت</div>'+cache.memberLoanBooks.map(x=>'<div class="card book-card">'+(x.image_url?'<img class="book-cover" src="'+esc(x.image_url)+'" alt="جلد '+esc(x.title)+'" loading="lazy">':'<div class="book-cover ph">📚</div>')+'<div style="flex:1"><h3>'+esc(x.title)+'</h3><p>'+esc(x.author||'')+'</p><p>'+ (x.is_available?badge('موجود','ok'):badge('غیرموجود','no'))+'</p><button class="btn o s" onclick="showMemberBookDetails(\\''+x.id+'\\')">مشاهده جزئیات</button>'+(x.is_available?'<button class="btn s" onclick="requestMemberLoan(\\''+x.id+'\\')">درخواست امانت</button>':'')+'</div></div>').join('')||'<div class="empty">هنوز کتاب تأییدشده‌ای از اعضا ثبت نشده است.</div>';
+    body+='<div class="card"><h3>ثبت کتاب شخصی برای امانت دادن</h3><p>کتاب پس از بررسی و تأیید مدیر در فهرست عمومی قرار می‌گیرد.</p><button class="btn" onclick="openMemberBookForm()">معرفی کتاب برای امانت</button></div>';
+    body+='<div class="card"><h3>درخواست امانت کتابی دیگر</h3><label>عنوان کتاب</label><input id="loanRequestTitle"><label>نویسنده (اختیاری)</label><input id="loanRequestAuthor"><button class="btn" onclick="submitWantedLoanBook()">ثبت درخواست امانت</button></div>';
+  } else {
+    const current=cache.clubBooks.filter(x=>x.book_type==='meeting'),recommended=cache.clubBooks.filter(x=>x.book_type==='recommended');
+    const card=x=>'<div class="card book-card">'+(x.image_url?'<img class="book-cover" src="'+esc(x.image_url)+'" alt="جلد '+esc(x.title)+'" loading="lazy">':'<div class="book-cover ph">📚</div>')+'<div style="flex:1"><h3>'+esc(x.title)+'</h3><p>'+esc(x.author||'نامشخص')+'</p><p>'+(x.is_available?badge('موجود','ok'):badge('غیرموجود','no'))+'</p><button class="btn o s" onclick="showClubBookDetails(\\''+x.id+'\\')">مشاهده جزئیات</button></div></div>';
+    body='<div class="sec">کتاب دورهمی</div>'+(current.map(card).join('')||'<div class="empty">کتابی برای دورهمی ثبت نشده است.</div>')+'<div class="sec">کتاب‌های معرفی‌شده</div>'+(recommended.map(card).join('')||'<div class="empty">هنوز کتاب معرفی‌شده‌ای ثبت نشده است.</div>');
   }
-  $('main').innerHTML=`<div class="tabs">${T.map(([k,t])=>`<button class="${k===libTab?'on':''}" onclick="cache.bookCat='';go('library','${k}')">${t}</button>`).join('')}</div>`+(libTab!=='request'?`<div class="tabs"><button class="${!cache.bookCat?'on':''}" onclick="cache.bookCat='';go('library')">همه موضوعات</button>${cache.bookCats.map(c=>`<button class="${cache.bookCat===c.name?'on':''}" onclick="cache.bookCat='${esc(c.name).replace(/'/g,'')}';go('library')">${esc(c.name)}</button>`).join('')}</div>`:'')+body+(libTab!=='request'?loadMoreButton('library'):'');
+  $('main').innerHTML='<div class="tabs">'+T.map(([k,t])=>'<button class="'+(k===libTab?'on':'')+'" onclick="cache.bookCat=\'\';go(\\'library\\',\\''+k+'\\')">'+t+'</button>').join('')+'</div>'+(libTab!=='club'?'<div class="tabs"><button class="'+(!cache.bookCat?'on':'')+'" onclick="cache.bookCat=\'\';go(\\'library\\')">همه موضوعات</button>'+cache.bookCats.map(c=>'<button class="'+(cache.bookCat===c.name?'on':'')+'" onclick="cache.bookCat=\\''+esc(c.name).replace(/'/g,'')+'\\';go(\\'library\\')">'+esc(c.name)+'</button>').join('')+'</div>':'')+body+(libTab==='sale'||libTab==='loan'?loadMoreButton('library'):'');
 },
 async events(){
   const result=pageCacheFresh('events')?{ok:true,d:cache.eventRows}:await api('/events?offset=0&limit='+PAGE_SIZE,{skipCache:true});
-  const{ok,d}=result;if(!ok)return $('main').innerHTML='<div class="empty">بارگذاری نشد</div>';
+  const{ok,d}=result;if(!ok)return $('main').innerHTML='<div class="empty">بارگذاری رویدادها ناموفق بود</div>';
   if(!pageCacheFresh('events')){cache.eventRows=(d||[]).slice(0,PAGE_SIZE);cache.pageTimes=cache.pageTimes||{};cache.pageTimes.events=Date.now();cache.hasMore=cache.hasMore||{};cache.hasMore.events=(d||[]).length>PAGE_SIZE;}
   cache.events=cache.eventRows;
   $('main').innerHTML=cache.eventRows.map(e=>{const full=e.capacity&&e.registered>=e.capacity;
-    return `<div class="card">${e.image_url?img(e.image_url,'📅'):''}<h3>${esc(e.title)}</h3><p>📅 ${when(e.event_date)}${e.location?' · 📍 '+esc(e.location):''}</p>${e.description?`<p>${esc(e.description)}</p>`:''}${e.rules_text?`<p>قوانین: ${esc(e.rules_text)}</p>`:''}${e.points?`<p>امتیاز ثبت‌نام: ${fa(e.points)}</p>`:''}${e.capacity?`<p>ظرفیت: ${fa(e.registered)} از ${fa(e.capacity)}</p>`:''}
-    ${e.mine?`${badge('ثبت‌نام شده‌اید','ok')}<button class="btn r s" style="margin-inline-start:8px" onclick="unreg(${e.id})">لغو ثبت‌نام</button>`:!e.registration_open?badge('ثبت‌نام بسته است','no'):!U?'<button class="btn o" onclick="requireLogin()">ورود برای ثبت‌نام</button>':full?badge('ظرفیت تکمیل است','no'):`<button class="btn" onclick="reg(${e.id})">ثبت‌نام در رویداد</button>`}</div>`}).join('')||'<div class="empty">رویداد فعالی نیست</div>';
+    return '<div class="card">'+(e.image_url?img(e.image_url,'📅'):'')+'<h2 class="event-title">'+esc(e.title)+'</h2><p>📅 '+when(e.event_date)+(e.location?' · 📍 '+esc(e.location):'')+'</p>'+(e.capacity?'<p>ظرفیت: '+fa(e.registered)+' از '+fa(e.capacity)+'</p>':'')+'<button class="btn o s" onclick="showEventDetails('+e.id+')">مشاهده جزئیات رویداد</button><div style="margin-top:8px">'+(e.mine?badge('ثبت‌نام شده‌اید','ok')+'<button class="btn r s" onclick="unreg('+e.id+')">لغو ثبت‌نام</button>':!e.registration_open?badge('ثبت‌نام بسته است','no'):!U?'<button class="btn o" onclick="requireLogin()">ورود برای ثبت‌نام</button>':full?badge('ظرفیت تکمیل است','no'):'<button class="btn" onclick="reg('+e.id+')">ثبت‌نام در رویداد</button>')+'</div></div>';
+  }).join('')||'<div class="empty">رویداد فعالی نیست</div>';
   $('main').insertAdjacentHTML('beforeend',loadMoreButton('events'));
 },
 async art(){
@@ -438,40 +468,63 @@ async notifs(){
 
 async forum(loadMore=false){
   const forumPage=loadMore?(cache.forumPage||0)+1:0;
-  const {data:topics,error}=await sb.from("forum_topics").select("*").eq("status","published").order("created_at",{ascending:false}).order("id",{ascending:false}).range(forumPage*20,forumPage*20+19);
-  if(error){$("main").innerHTML='<div class="empty">تالار بارگذاری نشد. اجرای مهاجرت Supabase را بررسی کنید.</div>';return}
-  if(loadMore&&(!topics||topics.length===0)){$('main').innerHTML=$('main').innerHTML.replace(/<button id="forumMore"[^>]*>.*?<\/button>/,'');return;}
+  const {data:topics,error}=await sb.from('forum_topics').select('*').eq('status','published').order('created_at',{ascending:false}).order('id',{ascending:false}).range(forumPage*20,forumPage*20+19);
+  if(error){$('main').innerHTML='<div class="empty">تالار بارگذاری نشد.</div>';return;}
   cache.forumPage=forumPage;
-  const oldForumHtml=loadMore?$('main').innerHTML.replace(/<button id="forumMore"[^>]*>.*?<\/button>/,''):'';
-  const ids=(topics||[]).map(x=>x.user_id);
-  const topicIds=(topics||[]).map(x=>x.id);
-  const [authors,images,comments]=await Promise.all([
-    ids.length?sb.from("forum_public_profiles").select("*").in("id",ids):Promise.resolve({data:[]}),
-    topicIds.length?sb.from("forum_topic_images").select("*").in("topic_id",topicIds).order("sort_order"):Promise.resolve({data:[]}),
-    topicIds.length?sb.from("forum_comments").select("*").in("topic_id",topicIds).eq("status","published").order("created_at"):Promise.resolve({data:[]})
+  const ids=(topics||[]).map(x=>x.user_id),topicIds=(topics||[]).map(x=>x.id);
+  const [authors,images,roots]=await Promise.all([
+    ids.length?sb.from('forum_public_profiles').select('*').in('id',ids):Promise.resolve({data:[]}),
+    topicIds.length?sb.from('forum_topic_images').select('*').in('topic_id',topicIds).order('sort_order'):Promise.resolve({data:[]}),
+    Promise.all(topicIds.map(id=>sb.from('forum_comments').select('*').eq('topic_id',id).eq('status','published').is('parent_id',null).order('created_at',{ascending:false}).range(0,4)))
   ]);
-  if(authors.error||images.error||comments.error){$("main").innerHTML='<div class="empty">دریافت محتوای تالار با خطا روبه‌رو شد.</div>';return}
+  if(authors.error||images.error||roots.some(x=>x.error)){$('main').innerHTML='<div class="empty">دریافت محتوای تالار با خطا روبه‌رو شد.</div>';return;}
   const amap=Object.fromEntries((authors.data||[]).map(x=>[x.id,x]));
-  const grouped={};for(const c of comments.data||[])(grouped[c.topic_id]??=[]).push(c);
-  const cids=(comments.data||[]).map(x=>x.user_id);
-  const {data:ca=[]}=cids.length?await sb.from("forum_public_profiles").select("*").in("id",[...new Set(cids)]):{data:[]};
-  const cmap=Object.fromEntries(ca.map(x=>[x.id,x]));
+  const commentsByTopic={};topicIds.forEach((id,i)=>commentsByTopic[id]=roots[i].data||[]);
+  const authorIds=[...new Set(Object.values(commentsByTopic).flat().map(x=>x.user_id))];
+  const {data:commentAuthors=[]}=authorIds.length?await sb.from('forum_public_profiles').select('*').in('id',authorIds):{data:[]};
+  const cmap=Object.fromEntries(commentAuthors.map(x=>[x.id,x]));
+  cache.forumCommentAuthors=cmap;
   const canCreate=!!U&&(U.is_super_admin||U.can_create_topic);
-  const draw=(topicId,parent,depth)=>((grouped[topicId]||[]).filter(c=>(c.parent_id||null)===parent).map(c=>{
-    const a=cmap[c.user_id]||{};
-    return '<div class="card" style="margin:8px 0 8px '+Math.min(depth*12,48)+'px;padding:10px"><div class="row">'+(a.avatar_url?'<img src="'+esc(a.avatar_url)+'" style="width:28px;height:28px;border-radius:50%">':'<span>👤</span>')+'<b>'+esc(a.display_name||"عضو سیمرغ")+'</b>'+(a.is_suspended?'<i class="suspension-dot"></i>':'')+'</div><p>'+esc(c.body)+'</p>'+(U?'<button class="btn o s" onclick="replyForum(&quot;'+topicId+'&quot;,&quot;'+c.id+'&quot;)">پاسخ</button>':'')+draw(topicId,c.id,depth+1)+'</div>';
-  }).join(""));
-  let html=loadMore?oldForumHtml:(canCreate?'<button class="btn" onclick="newForumTopic()">+ ایجاد تاپیک جدید</button>':!U?'<div class="card"><p>شما در حال مشاهده تالار به‌صورت مهمان هستید. برای ایجاد تاپیک یا ثبت دیدگاه وارد حساب شوید.</p><button class="btn o" onclick="requireLogin()">ورود یا ثبت‌نام</button></div>':'<p class="sub">برای ایجاد تاپیک باید مدیر تالار به حساب شما مجوز بدهد. امکان مشاهده و ثبت نظر فعال است.</p>');
-  html+=(topics||[]).map(t=>{
-    const a=amap[t.user_id]||{};
-    const pics=(images.data||[]).filter(i=>i.topic_id===t.id).map(i=>'<img src="'+esc(sb.storage.from("forum-images").getPublicUrl(i.storage_path).data.publicUrl)+'" alt="" loading="lazy">').join("");
-    return '<article class="card"><div class="row">'+(a.avatar_url?'<img src="'+esc(a.avatar_url)+'" style="width:34px;height:34px;border-radius:50%">':'<span>👤</span>')+'<b>'+esc(a.display_name||"عضو سیمرغ")+'</b>'+(a.is_suspended?'<i class="suspension-dot"></i>':'')+'<small>'+when(t.created_at)+'</small></div><h3 style="margin-top:8px">'+esc(t.title)+'</h3><p>'+esc(t.body)+'</p>'+pics+'<div class="sec">گفت‌وگو</div>'+draw(t.id,null,0)+(U?'<button class="btn o" onclick="replyForum(&quot;'+t.id+'&quot;,null)">ثبت نظر</button>':'')+((U&&(U.is_super_admin||(U.permissions||[]).includes("forum.moderate")))?'<button class="btn r s" onclick="hideForumTopic(&quot;'+t.id+'&quot;)">پنهان‌کردن تاپیک</button>':"")+'</article>';
-  }).join("")||'<div class="empty">هنوز تاپیکی ثبت نشده است.</div>';
-  $("main").innerHTML=html+(topics&&topics.length===20?'<button id="forumMore" class="btn o" onclick="forum(true)">نمایش تاپیک‌های بیشتر</button>':'');
+  const renderComment=c=>{const a=cmap[c.user_id]||{};return '<div class="card" style="margin:8px 0;padding:10px"><div class="row">'+(a.avatar_url?'<img src="'+esc(a.avatar_url)+'" style="width:28px;height:28px;border-radius:50%;object-fit:cover">':'<span>👤</span>')+'<b>'+esc(a.display_name||'عضو سیمرغ')+'</b><small>'+when(c.created_at)+'</small></div><p style="margin-top:6px">'+esc(c.body)+'</p><button class="btn o s" onclick="toggleForumReplies(\\''+c.id+'\\')">نمایش پاسخ‌ها</button><div id="replies_'+c.id+'" class="comment-replies hidden"></div>'+(U?'<button class="btn o s" onclick="replyForum(\\''+c.topic_id+'\\',\\''+c.id+'\\')">پاسخ به دیدگاه</button>':'')+'</div>';};
+  const cards=(topics||[]).map(t=>{
+    const a=amap[t.user_id]||{},picRows=(images.data||[]).filter(i=>i.topic_id===t.id);
+    const pics=picRows.map(i=>'<img src="'+esc(sb.storage.from('forum-images').getPublicUrl(i.storage_path).data.publicUrl)+'" alt="'+esc(i.alt_text||'تصویر تاپیک')+'" loading="lazy">').join('');
+    const rootComments=commentsByTopic[t.id]||[];
+    cache['topicComments_'+t.id]={items:rootComments,offset:rootComments.length,hasMore:rootComments.length===5};
+    return '<article class="card"><div class="row">'+(a.avatar_url?'<img src="'+esc(a.avatar_url)+'" style="width:34px;height:34px;border-radius:50%;object-fit:cover">':'<span>👤</span>')+'<b>'+esc(a.display_name||'عضو سیمرغ')+'</b><small>'+when(t.created_at)+'</small></div><h2 class="topic-title">'+esc(t.title)+'</h2><p>'+esc(t.body)+'</p>'+(pics?'<div class="forum-images '+(picRows.length===1?'one':'multi')+'">'+pics+'</div>':'')+'<div class="topic-comments"><button class="btn o" id="topicToggle_'+t.id+'" onclick="toggleTopicComments(\\''+t.id+'\\')">نمایش پاسخ‌ها ('+fa(Number(t.comment_count||0)||rootComments.length)+')</button><div id="topicComments_'+t.id+'" class="hidden"><div id="topicCommentList_'+t.id+'">'+rootComments.map(renderComment).join('')+'</div><button class="btn o s '+(rootComments.length<5?'hidden':'')+'" id="topicMore_'+t.id+'" onclick="loadMoreTopicComments(\\''+t.id+'\\')">نمایش پاسخ‌های بیشتر</button></div>'+(U?'<button class="btn o s" onclick="replyForum(\\''+t.id+'\\',null)">ثبت پاسخ جدید</button>':'')+'</div>'+((U&&(U.is_super_admin||(U.permissions||[]).includes('forum.moderate')))?'<button class="btn r s" onclick="hideForumTopic(\\''+t.id+'\\')">پنهان‌کردن تاپیک</button>':'')+'</article>';
+  }).join('');
+  const intro=forumPage===0?(canCreate?'<button class="btn" onclick="newForumTopic()">+ ایجاد تاپیک جدید</button>':!U?'<div class="card"><p>برای ایجاد تاپیک یا ثبت دیدگاه وارد حساب شوید.</p><button class="btn o" onclick="requireLogin()">ورود یا ثبت‌نام</button></div>':'<p class="sub">برای ایجاد تاپیک باید مجوز مدیر تالار را داشته باشید.</p>'):'';
+  $('main').innerHTML=(loadMore?$('main').innerHTML.replace(/<button id="forumMore"[^>]*>.*?<\\/button>/,''):intro)+cards+(topics&&topics.length===20?'<button id="forumMore" class="btn o" onclick="forum(true)">نمایش تاپیک‌های بیشتر</button>':'');
 },
+
+async function toggleTopicComments(topicId){
+ const box=$('topicComments_'+topicId),btn=$('topicToggle_'+topicId);if(!box)return;
+ const opening=box.classList.contains('hidden');box.classList.toggle('hidden');
+ if(opening&&btn)btn.textContent='بستن پاسخ‌ها';
+ else if(btn)btn.textContent='نمایش پاسخ‌ها';
+}
+async function loadMoreTopicComments(topicId){
+ const state=cache['topicComments_'+topicId]||{offset:0,hasMore:true};if(!state.hasMore)return;
+ const {data,error}=await sb.from('forum_comments').select('*').eq('topic_id',topicId).eq('status','published').is('parent_id',null).order('created_at',{ascending:false}).range(state.offset,state.offset+9);
+ if(error)return toast('دریافت پاسخ‌های بیشتر ناموفق بود');
+ const rows=data||[];const authorIds=[...new Set(rows.map(x=>x.user_id))];
+ const {data:authors=[]}=authorIds.length?await sb.from('forum_public_profiles').select('*').in('id',authorIds):{data:[]};
+ Object.assign(cache.forumCommentAuthors||{},Object.fromEntries(authors.map(x=>[x.id,x])));
+ const cmap=cache.forumCommentAuthors||{};
+ const html=rows.map(c=>{const a=cmap[c.user_id]||{};return '<div class="card" style="margin:8px 0;padding:10px"><div class="row"><b>'+esc(a.display_name||'عضو سیمرغ')+'</b><small>'+when(c.created_at)+'</small></div><p>'+esc(c.body)+'</p><button class="btn o s" onclick="toggleForumReplies(\\''+c.id+'\\')">نمایش پاسخ‌ها</button><div id="replies_'+c.id+'" class="comment-replies hidden"></div>'+(U?'<button class="btn o s" onclick="replyForum(\\''+topicId+'\\',\\''+c.id+'\\')">پاسخ به دیدگاه</button>':'')+'</div>';}).join('');
+ $('topicCommentList_'+topicId).insertAdjacentHTML('beforeend',html);state.offset+=rows.length;state.hasMore=rows.length===10;cache['topicComments_'+topicId]=state;$('topicMore_'+topicId)?.classList.toggle('hidden',!state.hasMore);
+}
+async function toggleForumReplies(commentId){
+ const box=$('replies_'+commentId);if(!box)return;
+ if(!box.dataset.loaded){const {data,error}=await sb.from('forum_comments').select('*').eq('parent_id',commentId).eq('status','published').order('created_at',{ascending:true}).limit(100);if(error)return toast('دریافت پاسخ‌ها ناموفق بود');
+ const rows=data||[],ids=[...new Set(rows.map(x=>x.user_id))],{data:authors=[]}=ids.length?await sb.from('forum_public_profiles').select('*').in('id',ids):{data:[]};const map=Object.fromEntries(authors.map(x=>[x.id,x]));
+ box.innerHTML=rows.map(c=>'<div class="card" style="margin:6px 0;padding:8px"><b>'+esc(map[c.user_id]?.display_name||'عضو سیمرغ')+'</b><p>'+esc(c.body)+'</p><small>'+when(c.created_at)+'</small></div>').join('')||'<p class="sub">پاسخی ثبت نشده است.</p>';box.dataset.loaded='1';}
+ box.classList.toggle('hidden');
+}
+
 async admin(){
   if(!requireLogin())return;
-  const P=U.permissions||[],can=k=>U.is_super_admin||P.includes(k);const T=[['purchase','خرید',can('store.manage')||can('library.manage')],['loan','درخواست امانت',can('library.manage')],['activeLoans','امانت‌های فعال',can('library.manage')],['extensions','تمدید امانت',can('library.manage')],['fines','جریمه‌ها',can('library.manage')],['breq','درخواست کتاب',can('library.manage')],['cafeCats','دسته‌های کافه',can('cafe.manage')],['menu','منوی کافه',can('cafe.manage')],['bookCats','موضوعات کتاب',can('library.manage')],['books','کتاب‌ها',can('library.manage')],['storeCats','موضوعات فروشگاه',can('store.manage')],['art','فروشگاه',can('store.manage')],['events','رویدادها',can('events.manage')],['loyalty','امتیاز و جوایز',can('users.manage')&&can('store.manage')]].filter(x=>x[2]).map(x=>x.slice(0,2));if(U.is_super_admin)T.push(['access','دسترسی‌ها']);
+  const P=U.permissions||[],can=k=>U.is_super_admin||P.includes(k);const T=[['purchase','خرید',can('store.manage')||can('library.manage')],['loan','درخواست امانت',can('library.manage')],['activeLoans','امانت‌های فعال',can('library.manage')],['extensions','تمدید امانت',can('library.manage')],['fines','جریمه‌ها',can('library.manage')],['breq','درخواست کتاب',can('library.manage')],['cafeCats','دسته‌های کافه',can('cafe.manage')],['menu','منوی کافه',can('cafe.manage')],['bookCats','موضوعات کتاب',can('library.manage')],['books','کتاب‌ها',can('library.manage')],['storeCats','موضوعات فروشگاه',can('store.manage')],['art','فروشگاه',can('store.manage')],['events','رویدادها',can('events.manage')],['memberBooks','تأیید کتاب اعضا',can('library.manage')],['clubBooks','کتاب‌های دورهمی',can('library.manage')],['loyalty','امتیاز و جوایز',can('users.manage')&&can('store.manage')]].filter(x=>x[2]).map(x=>x.slice(0,2));if(U.is_super_admin)T.push(['access','دسترسی‌ها']);
   const head=`<div class="tabs">${T.map(([k,t])=>`<button class="${k===admTab?'on':''}" onclick="admTab='${k}';go('admin')">${t}</button>`).join('')}</div>`;
   let body='';
   if(admTab==='purchase'){const{d=[]}=await api('/admin/purchase-requests');
@@ -489,6 +542,14 @@ async admin(){
   else if(admTab==='activeLoans'){const{d=[]}=await api('/admin/active-loans');body=d.map(x=>'<div class="card"><h3>'+esc(x.book_title)+'</h3><p>'+esc(x.full_name)+' · '+esc(x.phone)+'</p><p>تحویل: '+when(x.handed_over_at)+' · سررسید: '+when(x.current_due_at)+'</p><button class="btn" onclick="returnActiveLoan(\''+x.id+'\')">ثبت بازگشت واقعی کتاب</button></div>').join('')||'<div class="empty">امانت فعالی وجود ندارد.</div>'}
   else if(admTab==='extensions'){const{d=[]}=await api('/admin/loan-extensions');body=d.map(x=>'<div class="card"><h3>'+esc(x.book_title)+'</h3><p>'+esc(x.full_name)+' · '+esc(x.phone)+'</p><p>درخواست: '+when(x.requested_at)+'</p>'+badge(x.status==='pending'?'در انتظار بررسی':x.status==='approved'?'تأییدشده':'ردشده')+(x.status==='pending'?'<button class="btn s" onclick="reviewExtension(\''+x.id+'\',true)">تأیید تمدید ۷ روزه</button><button class="btn r s" onclick="reviewExtension(\''+x.id+'\',false)">رد درخواست</button>':"")+'</div>').join('')||'<div class="empty">درخواست تمدیدی وجود ندارد.</div>'}
   else if(admTab==='fines'){const{d=[]}=await api('/admin/penalty-cases');const labels={pending_review:'در انتظار بررسی مدیر',awaiting_member:'در انتظار اقدام عضو',member_responded:'پاسخ عضو ثبت شده',pending_confirmation:'در انتظار تأیید نهایی',settled:'بسته شده',cancelled:'لغو شده'};const methods={cash:'پرداخت نقدی',compensatory_activity:'فعالیت جبرانی',damage_compensation:'جبران خسارت',membership_deduction:'کسر امتیاز عضویت',spendable_deduction:'کسر اعتبار قابل‌مصرف',other:'روش دیگر'};body=d.map(x=>'<div class="card"><div class="row"><h3>'+esc(x.full_name)+' · '+esc(x.phone)+'</h3>'+badge(labels[x.status]||x.status)+'</div><p>'+esc(x.title||'پرونده دیرکرد امانت')+(x.book_title?' · '+esc(x.book_title):'')+'</p><p>ایجاد: '+when(x.created_at)+'</p>'+(x.admin_decision?'<p>تصمیم مدیر: '+esc(x.admin_decision)+'</p>':'')+(x.admin_message?'<p>پیام مدیر: '+esc(x.admin_message)+'</p>':'')+(x.due_at?'<p>مهلت عضو: '+when(x.due_at)+'</p>':'')+((x.settlements||[]).map(z=>'<p>• '+esc(methods[z.settlement_type]||z.settlement_type)+(z.amount?' · '+fa(z.amount)+' تومان':'')+(z.points_amount?' · '+fa(z.points_amount)+' امتیاز':'')+(z.description?' · '+esc(z.description):'')+'</p>').join(''))+(x.member_message?'<p>پاسخ عضو: '+esc(x.member_message)+'</p>':'')+(x.status==='pending_review'?'<button class="btn" onclick="decidePenaltyCase(\''+x.id+'\')">ثبت تصمیم و روش‌های تسویه</button>':'')+(x.status==='pending_confirmation'?'<button class="btn" onclick="confirmPenaltyCase(\''+x.id+'\')">تأیید نهایی و بستن پرونده</button>':'')+'</div>').join('')||'<div class="empty">پرونده‌ای برای بررسی وجود ندارد.</div>'}
+  else if(admTab==='memberBooks'){
+    const {data,error}=await sb.from('member_loan_books').select('*').order('created_at',{ascending:false});
+    body=error?'<div class="empty">دریافت کتاب‌های اعضا ناموفق بود.</div>':(data||[]).map(x=>'<div class="card"><h3>'+esc(x.title)+'</h3><p>'+esc(x.author||'')+' · '+badge(x.status,x.status==='approved'?'ok':x.status==='rejected'?'no':'')+'</p><p>'+esc(x.description||'')+'</p><p>شناسه عضو: '+esc(x.owner_id)+'</p>'+(x.status==='pending'?'<button class="btn s" onclick="reviewMemberBook(\\''+x.id+'\\',\\'approved\\')">تأیید و انتشار</button><button class="btn r s" onclick="reviewMemberBook(\\''+x.id+'\\',\\'rejected\\')">رد درخواست</button>':'<button class="btn o s" onclick="reviewMemberBook(\\''+x.id+'\\',\\'pending\\')">بازگرداندن به انتظار</button>')+'</div>').join('')||'<div class="empty">کتابی برای بررسی وجود ندارد.</div>';
+  }
+  else if(admTab==='clubBooks'){
+    const {data,error}=await sb.from('book_club_books').select('*').order('created_at',{ascending:false});
+    body='<button class="btn" onclick="openClubBookForm()">+ افزودن کتاب دورهمی یا معرفی‌شده</button>'+(error?'<div class="empty">دریافت کتاب‌های دورهمی ناموفق بود.</div>':(data||[]).map(x=>'<div class="card"><h3>'+esc(x.title)+'</h3><p>'+esc(x.author||'')+' · '+(x.book_type==='meeting'?'کتاب دورهمی':'کتاب معرفی‌شده')+' · '+(x.is_available?'موجود':'غیرموجود')+'</p><button class="btn o s" onclick="toggleClubBookAvailability(\\''+x.id+'\\','+(!x.is_available)+')">تغییر موجودی</button><button class="btn r s" onclick="deleteClubBook(\\''+x.id+'\\')">حذف</button></div>').join('')||'<div class="empty">کتابی ثبت نشده است.</div>');
+  }
   else if(admTab==='loyalty'){
      const [rules,tiers,rewards,redemptions,profiles]=await Promise.all([
        sb.from("point_rules").select("*").order("title"),
@@ -538,6 +599,13 @@ async admin(){
     ${admTab==='events'?`<button class="btn o s" onclick="regs(${i.id})">ثبت‌نام‌شده‌ها</button>`:''} ${i.active?`<button class="btn r s" onclick="admOff('${admTab}',${i.id})">غیرفعال</button>`:''}</div>`).join('')}
   $('main').innerHTML=head+body;
 }};
+
+
+async function reviewMemberBook(id,status){const {error}=await sb.from('member_loan_books').update({status,reviewed_by:U.id,reviewed_at:new Date().toISOString()}).eq('id',id);if(error)return toast(error.message);toast(status==='approved'?'کتاب تأیید و منتشر شد':'وضعیت کتاب تغییر کرد');go('admin');}
+function openClubBookForm(){openM('<h3>ثبت کتاب دورهمی</h3><label>عنوان کتاب</label><input id="clubTitle"><label>نویسنده</label><input id="clubAuthor"><label>نوع</label><select id="clubType"><option value="meeting">کتاب دورهمی</option><option value="recommended">کتاب معرفی‌شده</option></select><label>توضیحات</label><textarea id="clubDesc" rows="3"></textarea><label>آدرس تصویر جلد</label><input id="clubImage"><label><input id="clubAvailable" type="checkbox" checked> موجود است</label><button class="btn" onclick="saveClubBook()">ثبت کتاب</button><button class="btn o" onclick="closeM()">انصراف</button>');}
+async function saveClubBook(){const title=$('clubTitle').value.trim();if(!title)return toast('عنوان کتاب الزامی است');const {error}=await sb.from('book_club_books').insert({title,author:$('clubAuthor').value.trim()||null,book_type:$('clubType').value,description:$('clubDesc').value.trim()||null,image_url:$('clubImage').value.trim()||null,is_available:$('clubAvailable').checked,created_by:U.id,is_active:true});if(error)return toast(error.message);closeM();toast('کتاب ثبت شد');go('admin');}
+async function toggleClubBookAvailability(id,value){const {error}=await sb.from('book_club_books').update({is_available:value}).eq('id',id);if(error)return toast(error.message);go('admin');}
+async function deleteClubBook(id){if(!confirm('این کتاب از فهرست دورهمی حذف شود؟'))return;const {error}=await sb.from('book_club_books').delete().eq('id',id);if(error)return toast(error.message);go('admin');}
 
 async function savePointRule(id){
  const {error}=await sb.from('point_rules').update({points:Number($('rule_points_'+id).value),is_active:$('rule_active_'+id).checked,requires_approval:$('rule_approval_'+id).checked,updated_at:new Date().toISOString()}).eq('id',id);
@@ -661,6 +729,15 @@ async function submitForumComment(topicId,parentId){if(!requireLogin())return;co
 async function hideForumTopic(id){if(!requireLogin())return;if(!confirm("این تاپیک پنهان شود؟"))return;const {error}=await sb.from("forum_topics").update({status:"hidden"}).eq("id",id);if(error)return toast(error.message);go("forum")}
 async function logout(){try{await sb.auth.signOut()}catch(e){console.warn(e)}localStorage.removeItem("token");localStorage.removeItem("user");U=null;cart=[];showAuth(false)}
 
+
+function showBookDetails(kind,id){const x=(cache.bookRows||[]).find(v=>String(v.id)===String(id));if(!x)return;openM('<h2>'+esc(x.title)+'</h2>'+(x.image_url?'<img src="'+esc(x.image_url)+'" class="book-cover" style="width:100%;height:auto;max-height:320px">':'')+'<p><b>نویسنده:</b> '+esc(x.author||'ثبت نشده')+'</p><p><b>موضوع:</b> '+esc(x.category||'ثبت نشده')+'</p><p style="white-space:pre-wrap">'+esc(x.description||'توضیحی ثبت نشده است')+'</p><button class="btn o" onclick="closeM()">بستن</button>');}
+function openMemberBookForm(){if(!requireLogin())return;openM('<h3>معرفی کتاب برای امانت</h3><label>عنوان کتاب</label><input id="memberBookTitle"><label>نویسنده</label><input id="memberBookAuthor"><label>توضیحات کتاب</label><textarea id="memberBookDesc" rows="3"></textarea><label>آدرس تصویر جلد (اختیاری)</label><input id="memberBookImage"><label><input id="memberBookAvailable" type="checkbox" checked> کتاب فعلاً برای امانت موجود است</label><button class="btn" onclick="submitMemberBook()">ارسال برای تأیید مدیر</button><button class="btn o" onclick="closeM()">انصراف</button>');}
+async function submitMemberBook(){if(!requireLogin())return;const title=$('memberBookTitle').value.trim();if(!title)return toast('عنوان کتاب الزامی است');const {error}=await sb.from('member_loan_books').insert({owner_id:U.id,title,author:$('memberBookAuthor').value.trim()||null,description:$('memberBookDesc').value.trim()||null,image_url:$('memberBookImage').value.trim()||null,is_available:$('memberBookAvailable').checked,status:'pending'});if(error)return toast(error.message);closeM();toast('کتاب برای بررسی مدیر ارسال شد');go('library','loan');}
+function showMemberBookDetails(id){const x=(cache.memberLoanBooks||[]).find(v=>String(v.id)===String(id));if(!x)return;openM('<h3>'+esc(x.title)+'</h3><p>نویسنده: '+esc(x.author||'ثبت نشده')+'</p><p style="white-space:pre-wrap">'+esc(x.description||'')+'</p><p>امانت‌دهنده: عضو سیمرغ</p><button class="btn o" onclick="closeM()">بستن</button>');}
+async function requestMemberLoan(id){if(!requireLogin())return;const {error}=await sb.from('member_loan_requests').insert({book_id:id,requester_id:U.id,status:'pending'});if(error)return toast(error.message);toast('درخواست امانت برای صاحب کتاب ثبت شد');}
+async function submitWantedLoanBook(){if(!requireLogin())return;const title=$('loanRequestTitle').value.trim();if(!title)return toast('عنوان کتاب را وارد کنید');const {error}=await sb.from('book_requests').insert({user_id:U.id,book_title:title,author:$('loanRequestAuthor').value.trim()||null,request_type:'loan'});if(error)return toast(error.message);toast('درخواست امانت کتاب ثبت شد');}
+function showClubBookDetails(id){const x=(cache.clubBooks||[]).find(v=>String(v.id)===String(id));if(!x)return;openM('<h3>'+esc(x.title)+'</h3><p>نویسنده: '+esc(x.author||'ثبت نشده')+'</p>'+(x.session?.title?'<p>دورهمی: '+esc(x.session.title)+'</p>':'')+'<p style="white-space:pre-wrap">'+esc(x.description||'')+'</p><button class="btn o" onclick="closeM()">بستن</button>');}
+
 function addCart(type,id){
   if(!requireLogin())return;
   const src=type==='book'?cache.books:cache.art,it=src.find(x=>x.id===id),ex=cart.find(c=>c.type===type&&c.id===id);
@@ -682,6 +759,7 @@ async function sendBookReq(){
   const{ok,d}=await send('/book-requests','POST',{book_title,author:$('ra').value,description:$('rd').value});
   toast(ok?'درخواست ثبت شد':d.error);if(ok)go('library','request');
 }
+function showEventDetails(id){const e=(cache.events||[]).find(x=>String(x.id)===String(id));if(!e)return;openM('<h2 class="event-title">'+esc(e.title)+'</h2>'+(e.image_url?'<img src="'+esc(e.image_url)+'" style="width:100%;height:auto;object-fit:contain;border-radius:12px">':'')+'<p>'+when(e.event_date)+(e.location?' · '+esc(e.location):'')+'</p><p style="white-space:pre-wrap;margin-top:10px">'+esc(e.description||'توضیحی ثبت نشده است')+'</p>'+(e.rules_text?'<div class="sec">قوانین رویداد</div><p style="white-space:pre-wrap">'+esc(e.rules_text)+'</p>':'')+(e.points?'<p>امتیاز ثبت‌نام: '+fa(e.points)+'</p>':'')+'<button class="btn o" onclick="closeM()">بستن</button>');}
 function reg(id){if(!requireLogin())return;const e=(cache.events||[]).find(x=>x.id===id)||{};const count=Number(e.required_teammates||0);let h='<h3 style="color:var(--gold2)">ثبت‌نام در رویداد</h3><label>نام و نام خانوادگی</label><input id="regName" value="'+esc(U.full_name)+'"><label>شماره تماس</label><input id="regPhone" value="'+esc(U.phone)+'" style="direction:ltr;text-align:left">';for(let i=0;i<count;i++)h+='<div class="sec">همراه '+(i+1)+'</div><label>نام و نام خانوادگی</label><input id="teamName'+i+'"><label>شماره تماس</label><input id="teamPhone'+i+'" style="direction:ltr;text-align:left">';h+='<button class="btn" onclick="submitEventReg('+id+','+count+')">تأیید ثبت‌نام</button><button class="btn o" onclick="closeM()">انصراف</button>';openM(h)}
 async function submitEventReg(id,count){if(!requireLogin())return;const teammates=[];for(let i=0;i<count;i++){const full_name=$('teamName'+i).value.trim(),phone=latin($('teamPhone'+i).value);if(!full_name||!phone)return toast('اطلاعات همه همراهان را کامل کنید');teammates.push({full_name,phone,sort_order:i+1})}const{ok,d}=await send('/events/'+id+'/register','POST',{registrant_name:$('regName').value.trim(),registrant_phone:latin($('regPhone').value),teammates});if(!ok)return toast(d.error||'ثبت‌نام انجام نشد');closeM();toast('ثبت‌نام انجام شد');go('events')}
 async function unreg(id){if(!requireLogin())return;const{ok}=await send(`/events/${id}/register`,'DELETE');toast(ok?'ثبت‌نام لغو شد':'خطا');go('events')}
