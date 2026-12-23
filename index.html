@@ -370,7 +370,7 @@ async library(){
     U?api('/loan-requests/my'):Promise.resolve({ok:true,d:[]}),
     api('/book-categories'),
     sb.from('member_loan_books').select('*').eq('status','approved').order('created_at',{ascending:false}),
-    sb.from('book_club_books').select('*,session:book_club_sessions(title,session_date)').eq('is_active',true).order('created_at',{ascending:false})
+    sb.from('book_club_books').select('*').eq('is_active',true).order('created_at',{ascending:false})
   ]);
   if(!b.ok)return $('main').innerHTML='<div class="empty">بارگذاری کتاب‌ها ناموفق بود</div>';
   if(!pageCacheFresh('library')){cache.bookRows=(b.d||[]).slice(0,PAGE_SIZE);cache.pageTimes=cache.pageTimes||{};cache.pageTimes.library=Date.now();cache.hasMore=cache.hasMore||{};cache.hasMore.library=(b.d||[]).length>PAGE_SIZE;}
@@ -611,7 +611,7 @@ async function toggleForumReplies(commentId){
 
 async function reviewMemberBook(id,status){const {error}=await sb.from('member_loan_books').update({status,reviewed_by:U.id,reviewed_at:new Date().toISOString()}).eq('id',id);if(error)return toast(error.message);toast(status==='approved'?'کتاب تأیید و منتشر شد':'وضعیت کتاب تغییر کرد');go('admin');}
 function openClubBookForm(){openM('<h3>ثبت کتاب دورهمی</h3><label>عنوان کتاب</label><input id="clubTitle"><label>نویسنده</label><input id="clubAuthor"><label>نوع</label><select id="clubType"><option value="meeting">کتاب دورهمی</option><option value="recommended">کتاب معرفی‌شده</option></select><label>توضیحات</label><textarea id="clubDesc" rows="3"></textarea><label>آدرس تصویر جلد</label><input id="clubImage"><label><input id="clubAvailable" type="checkbox" checked> موجود است</label><button class="btn" onclick="saveClubBook()">ثبت کتاب</button><button class="btn o" onclick="closeM()">انصراف</button>');}
-async function saveClubBook(){const title=$('clubTitle').value.trim();if(!title)return toast('عنوان کتاب الزامی است');const {error}=await sb.from('book_club_books').insert({title,author:$('clubAuthor').value.trim()||null,book_type:$('clubType').value,description:$('clubDesc').value.trim()||null,image_url:$('clubImage').value.trim()||null,is_available:$('clubAvailable').checked,created_by:U.id,is_active:true});if(error)return toast(error.message);closeM();toast('کتاب ثبت شد');go('admin');}
+async function saveClubBook(){const title=$('clubTitle').value.trim();if(!title)return toast('عنوان کتاب الزامی است');const {error}=await sb.from('book_club_books').insert({title,author:$('clubAuthor').value.trim()||null,book_type:$('clubType').value,session_title:$('clubSessionTitle').value.trim()||null,session_date:$('clubSessionDate').value||null,description:$('clubDesc').value.trim()||null,image_url:$('clubImage').value.trim()||null,is_available:$('clubAvailable').checked,created_by:U.id,is_active:true});if(error)return toast(error.message);closeM();toast('کتاب ثبت شد');go('admin');}
 async function toggleClubBookAvailability(id,value){const {error}=await sb.from('book_club_books').update({is_available:value}).eq('id',id);if(error)return toast(error.message);go('admin');}
 async function deleteClubBook(id){if(!confirm('این کتاب از فهرست دورهمی حذف شود؟'))return;const {error}=await sb.from('book_club_books').delete().eq('id',id);if(error)return toast(error.message);go('admin');}
 
@@ -743,8 +743,8 @@ function openMemberBookForm(){if(!requireLogin())return;openM('<h3>معرفی ک
 async function submitMemberBook(){if(!requireLogin())return;const title=$('memberBookTitle').value.trim();if(!title)return toast('عنوان کتاب الزامی است');const {error}=await sb.from('member_loan_books').insert({owner_id:U.id,title,author:$('memberBookAuthor').value.trim()||null,description:$('memberBookDesc').value.trim()||null,image_url:$('memberBookImage').value.trim()||null,is_available:$('memberBookAvailable').checked,status:'pending'});if(error)return toast(error.message);closeM();toast('کتاب برای بررسی مدیر ارسال شد');go('library','loan');}
 function showMemberBookDetails(id){const x=(cache.memberLoanBooks||[]).find(v=>String(v.id)===String(id));if(!x)return;openM('<h3>'+esc(x.title)+'</h3><p>نویسنده: '+esc(x.author||'ثبت نشده')+'</p><p style="white-space:pre-wrap">'+esc(x.description||'')+'</p><p>امانت‌دهنده: عضو سیمرغ</p><button class="btn o" onclick="closeM()">بستن</button>');}
 async function requestMemberLoan(id){if(!requireLogin())return;const {error}=await sb.from('member_loan_requests').insert({book_id:id,requester_id:U.id,status:'pending'});if(error)return toast(error.message);toast('درخواست امانت برای صاحب کتاب ثبت شد');}
-async function submitWantedLoanBook(){if(!requireLogin())return;const title=$('loanRequestTitle').value.trim();if(!title)return toast('عنوان کتاب را وارد کنید');const {error}=await sb.from('book_requests').insert({user_id:U.id,book_title:title,author:$('loanRequestAuthor').value.trim()||null,request_type:'loan'});if(error)return toast(error.message);toast('درخواست امانت کتاب ثبت شد');}
-function showClubBookDetails(id){const x=(cache.clubBooks||[]).find(v=>String(v.id)===String(id));if(!x)return;openM('<h3>'+esc(x.title)+'</h3><p>نویسنده: '+esc(x.author||'ثبت نشده')+'</p>'+(x.session?.title?'<p>دورهمی: '+esc(x.session.title)+'</p>':'')+'<p style="white-space:pre-wrap">'+esc(x.description||'')+'</p><button class="btn o" onclick="closeM()">بستن</button>');}
+async function submitWantedLoanBook(){if(!requireLogin())return;const title=$('loanRequestTitle').value.trim();if(!title)return toast('عنوان کتاب را وارد کنید');const {ok,d}=await send('/book-requests','POST',{book_title:title,author:$('loanRequestAuthor').value.trim(),request_type:'loan'});if(!ok)return toast(d.error||'ثبت درخواست ناموفق بود');toast('درخواست امانت کتاب ثبت شد');}
+function showClubBookDetails(id){const x=(cache.clubBooks||[]).find(v=>String(v.id)===String(id));if(!x)return;openM('<h3>'+esc(x.title)+'</h3><p>نویسنده: '+esc(x.author||'ثبت نشده')+'</p>'+(x.session_title?'<p>دورهمی: '+esc(x.session_title)+(x.session_date?' · '+esc(x.session_date):'')+'</p>':'')+'<p style="white-space:pre-wrap">'+esc(x.description||'')+'</p><button class="btn o" onclick="closeM()">بستن</button>');}
 
 function addCart(type,id){
   if(!requireLogin())return;
@@ -764,7 +764,7 @@ async function submitLoan(id){if(!requireLogin())return;const amount=Number(lati
 async function sendBookReq(){
   if(!requireLogin())return;
   const book_title=$('rt').value.trim();if(!book_title)return toast('عنوان کتاب را وارد کنید');
-  const{ok,d}=await send('/book-requests','POST',{book_title,author:$('ra').value,description:$('rd').value});
+  const{ok,d}=await send('/book-requests','POST',{book_title,author:$('ra').value,description:$('rd').value,request_type:'purchase'});
   toast(ok?'درخواست ثبت شد':d.error);if(ok)go('library','request');
 }
 function showEventDetails(id){const e=(cache.events||[]).find(x=>String(x.id)===String(id));if(!e)return;openM('<h2 class="event-title">'+esc(e.title)+'</h2>'+(e.image_url?'<img src="'+esc(e.image_url)+'" style="width:100%;height:auto;object-fit:contain;border-radius:12px">':'')+'<p>'+when(e.event_date)+(e.location?' · '+esc(e.location):'')+'</p><p style="white-space:pre-wrap;margin-top:10px">'+esc(e.description||'توضیحی ثبت نشده است')+'</p>'+(e.rules_text?'<div class="sec">قوانین رویداد</div><p style="white-space:pre-wrap">'+esc(e.rules_text)+'</p>':'')+(e.points?'<p>امتیاز ثبت‌نام: '+fa(e.points)+'</p>':'')+'<button class="btn o" onclick="closeM()">بستن</button>');}
