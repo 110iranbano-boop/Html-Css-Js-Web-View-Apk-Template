@@ -142,20 +142,15 @@ create policy book_club_books_admin_all
   using (public.is_simorgh_admin())
   with check (public.is_simorgh_admin());
 
--- Existing request table is retained; request_type distinguishes purchase from loan requests.
+-- Keep the existing request_type values (suggestion/acquisition/borrow).
+-- request_kind distinguishes a purchase request from a loan-intent request.
 alter table if exists public.book_requests
-  add column if not exists request_type text not null default 'purchase';
-
-do $$
-begin
-  if to_regclass('public.book_requests') is not null then
-    alter table public.book_requests
-      drop constraint if exists book_requests_request_type_check;
-    alter table public.book_requests
-      add constraint book_requests_request_type_check
-      check (request_type in ('purchase','loan'));
-  end if;
-end $$;
+  add column if not exists request_kind text not null default 'purchase';
+alter table if exists public.book_requests
+  drop constraint if exists book_requests_request_kind_check;
+alter table if exists public.book_requests
+  add constraint book_requests_request_kind_check
+  check (request_kind in ('purchase','loan'));
 
 grant select on public.member_loan_books to anon, authenticated;
 grant insert, update, delete on public.member_loan_books to authenticated;
