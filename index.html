@@ -492,17 +492,32 @@ async cafe(){
   /* کافه فقط نمایش منو است؛ سفارش‌گیری تعریف نشده است */
 },
 async library(){
-  const [b,l,c,shared,club,mineShared]=await Promise.all([
-    pageCacheFresh('library')?{ok:true,d:cache.bookRows}:api('/books?offset=0&limit='+PAGE_SIZE,{skipCache:true}),
+  const freshBooks=pageCacheFresh('library');
+  let b;
+  try{
+    b=freshBooks?{ok:true,d:cache.bookRows}:await api('/books?offset=0&limit='+PAGE_SIZE,{skipCache:true});
+  }catch(error){
+    console.error('[Library books]',error);
+    return $('main').innerHTML='<div class="card"><h3>بارگذاری کتاب‌ها ناموفق بود</h3><p>'+esc(error.message||'خطای دریافت فهرست کتاب‌ها')+'</p><button class="btn o s" onclick="go(\'library\',undefined,true)">تلاش دوباره</button></div>';
+  }
+  if(!b?.ok)return $('main').innerHTML='<div class="card"><h3>بارگذاری کتاب‌ها ناموفق بود</h3><p>'+esc(b?.d?.error||'پاسخی از سرویس کتاب‌ها دریافت نشد')+'</p><button class="btn o s" onclick="go(\'library\',undefined,true)">تلاش دوباره</button></div>';
+  if(!freshBooks){cache.bookRows=(b.d||[]).slice(0,PAGE_SIZE);cache.pageTimes=cache.pageTimes||{};cache.pageTimes.library=Date.now();cache.hasMore=cache.hasMore||{};cache.hasMore.library=(b.d||[]).length>PAGE_SIZE;}
+  cache.books=cache.bookRows;
+  const sideResults=await Promise.allSettled([
     U?api('/loan-requests/my'):Promise.resolve({ok:true,d:[]}),
     api('/book-categories'),
     sb.from('member_loan_books').select('*').eq('status','approved').order('created_at',{ascending:false}),
     sb.from('book_club_books').select('*').eq('is_active',true).order('created_at',{ascending:false}),
     U?sb.from('member_loan_books').select('*').eq('owner_id',U.id).order('created_at',{ascending:false}):Promise.resolve({data:[],error:null})
   ]);
-  if(!b.ok)return $('main').innerHTML='<div class="empty">بارگذاری کتاب‌ها ناموفق بود</div>';
-  if(!pageCacheFresh('library')){cache.bookRows=(b.d||[]).slice(0,PAGE_SIZE);cache.pageTimes=cache.pageTimes||{};cache.pageTimes.library=Date.now();cache.hasMore=cache.hasMore||{};cache.hasMore.library=(b.d||[]).length>PAGE_SIZE;}
-  cache.books=cache.bookRows;cache.bookCats=c.ok?c.d:[];cache.memberLoanBooks=shared.error?[]:(shared.data||[]);cache.myMemberLoanBooks=mineShared.error?[]:(mineShared.data||[]);cache.clubBooks=club.error?[]:(club.data||[]);
+  const sideValue=(index,fallback)=>sideResults[index].status==='fulfilled'?sideResults[index].value:fallback;
+  const loanResult=sideValue(0,{ok:false,d:[]}),categoryResult=sideValue(1,{ok:false,d:[]});
+  const shared=sideValue(2,{data:[],error:true}),club=sideValue(3,{data:[],error:true}),mineShared=sideValue(4,{data:[],error:true});
+  cache.bookCats=categoryResult?.ok?(categoryResult.d||[]):[];
+  cache.memberLoanBooks=shared?.error?[]:(shared?.data||[]);
+  cache.myMemberLoanBooks=mineShared?.error?[]:(mineShared?.data||[]);
+  cache.clubBooks=club?.error?[]:(club?.data||[]);
+  const l=loanResult?.ok?loanResult:{ok:false,d:[]};
   const pend=new Set((l.ok?l.d:[]).filter(x=>x.status==='pending').map(x=>x.book_id));
   const T=[['sale','فروش'],['loan','امانت کتاب'],['club','دورهمی هفتگی کتاب']];
   const requestForm='<div class="card"><h3>درخواست تهیه کتاب</h3><p>اگر کتاب موردنظرتان در فهرست نیست، درخواست خرید آن را ثبت کنید.</p><label>عنوان کتاب</label><input id="rt" placeholder="عنوان کتاب"><label>نویسنده یا ناشر</label><input id="ra" placeholder="اختیاری"><label>توضیحات</label><textarea id="rd" rows="2"></textarea><button class="btn" onclick="sendBookReq()">ثبت درخواست خرید</button></div>';
@@ -799,14 +814,28 @@ async admin(){
 
 
 function showLoyaltyAdminSection(id){
+ const keys=['activityRequests','serviceRequests','activityRules','services','tiers','manualAward','history'];
+ if(!keys.includes(id))return;
  const home=$('loyaltyAdminHome'),back=$('loyaltyAdminBack');
- if(home)home.style.display='none';if(back)back.style.display='inline-flex';
- ['activityRequests','serviceRequests','activityRules','services','tiers','manualAward','history'].forEach(key=>{const el=$('loyalty_'+key);if(el)el.style.display=key===id?'block':'none';});
+ if(home)home.style.display='none';
+ if(back)back.style.display='inline-flex';
+ keys.forEach(key=>{
+  const el=$('loyalty_'+key);
+  if(!el)return;
+  el.style.display=key===id?'block':'none';
+  el.open=key===id;
+ });
+ const target=$('loyalty_'+id);
+ if(target)target.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function showLoyaltyAdminHome(){
  const home=$('loyaltyAdminHome'),back=$('loyaltyAdminBack');
- if(home)home.style.display='grid';if(back)back.style.display='none';
- ['activityRequests','serviceRequests','activityRules','services','tiers','manualAward','history'].forEach(key=>{const el=$('loyalty_'+key);if(el)el.style.display='none';});
+ if(home)home.style.display='grid';
+ if(back)back.style.display='none';
+ ['activityRequests','serviceRequests','activityRules','services','tiers','manualAward','history'].forEach(key=>{
+  const el=$('loyalty_'+key);
+  if(el){el.style.display='none';el.open=false;}
+ });
 }
 function filterAdminStoreProducts(){
  const q=($('adminArtSearch')?.value||'').trim().toLocaleLowerCase(),status=$('adminArtFilter')?.value||'';
