@@ -707,6 +707,7 @@ async admin(){
  ]);
  const loyaltyErrors=[["قوانین فعالیت‌های امتیازآور",rules.error],["سطوح عضویت",tiers.error],["خدمات قابل دریافت",rewards.error],["درخواست‌های خدمات",redemptions.error],["فهرست اعضا",profiles.error],["درخواست‌های فعالیت امتیازآور",activityRequests.error]].filter(([,e])=>e);
  const memberMap=new Map((profiles.data||[]).map(p=>[p.id,p]));
+ const rewardMap=new Map((rewards.data||[]).map(p=>[p.id,p]));
  const activityStatusLabel={pending:"در انتظار بررسی",approved:"تأیید و امتیازدهی شده",rejected:"رد شده"};
  const redemptionStatusLabel={pending:"در انتظار تأیید",approved:"تأیید شده؛ آماده تحویل",ready:"آماده دریافت",delivered:"تحویل‌شده",rejected:"رد شده"};
  const pendingActivities=(activityRequests.data||[]).filter(x=>x.status==="pending");
@@ -718,7 +719,7 @@ async admin(){
  };
  const redemptionCard=x=>{
   const m=memberMap.get(x.user_id);
-  return '<div class="card"><div class="row"><h3>'+esc(x.reward_title||"خدمت")+'</h3><span class="badge">'+esc(redemptionStatusLabel[x.status]||x.status)+'</span></div><p><b>عضو:</b> '+esc(m?.display_name||"عضو")+' · '+esc(m?.phone||"شماره ثبت نشده")+'</p><p>'+fa(x.points_cost||0)+' امتیاز · '+when(x.created_at)+'</p>'+(x.admin_note?'<p>توضیح مدیر: '+esc(x.admin_note)+'</p>':'')+(x.status==="pending"?'<button class="btn s" onclick="reviewLoyaltyReward(\''+x.id+'\',true)">تأیید درخواست</button><button class="btn r s" onclick="reviewLoyaltyReward(\''+x.id+'\',false)">رد و بازگشت امتیاز</button>':(["approved","ready"].includes(x.status)?'<button class="btn s" onclick="deliverLoyaltyReward(\''+x.id+'\')">ثبت تحویل خدمت</button>':""))+'</div>';
+  return '<div class="card"><div class="row"><h3>'+esc(rewardMap.get(x.reward_id)?.title||"خدمت")+'</h3><span class="badge">'+esc(redemptionStatusLabel[x.status]||x.status)+'</span></div><p><b>عضو:</b> '+esc(m?.display_name||"عضو")+' · '+esc(m?.phone||"شماره ثبت نشده")+'</p><p>'+fa(x.points_cost||0)+' امتیاز · '+when(x.created_at)+'</p>'+(x.admin_note?'<p>توضیح مدیر: '+esc(x.admin_note)+'</p>':'')+(x.status==="pending"?'<button class="btn s" onclick="reviewLoyaltyReward(\''+x.id+'\',true)">تأیید درخواست</button><button class="btn r s" onclick="reviewLoyaltyReward(\''+x.id+'\',false)">رد و بازگشت امتیاز</button>':(["approved","ready"].includes(x.status)?'<button class="btn s" onclick="deliverLoyaltyReward(\''+x.id+'\')">ثبت تحویل خدمت</button>':""))+'</div>';
  };
  if(loyaltyErrors.length)body='<div class="card"><h3>برخی اطلاعات پنل امتیازها دریافت نشد</h3><p>خطاهای زیر را بررسی کنید؛ سایر بخش‌ها در صورت دریافت اطلاعات قابل استفاده‌اند.</p>'+loyaltyErrors.map(([n,e])=>'<div class="card"><b>'+esc(n)+'</b><p>'+esc(e.message||"خطای نامشخص")+'</p><small>'+esc(e.code||"")+'</small></div>').join('')+'</div>';
  body+='<div class="sec">مدیریت امتیازها و خدمات</div><p class="sub">درخواست‌های اعضا را جداگانه بررسی کنید و قوانین فعالیت‌ها، خدمات قابل دریافت و سطوح عضویت را مدیریت کنید.</p>'+
