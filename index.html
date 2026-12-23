@@ -171,6 +171,20 @@ body{transition:background-image .15s ease}
 .admin-subsections{display:grid;grid-template-columns:1fr;gap:9px}.admin-sub-card{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:15px;text-align:right;border:1px solid #d5bc8d;border-radius:14px;background:#fff8eb;color:#174e49;cursor:pointer}.admin-sub-card span{font-size:11px;color:#956323;white-space:nowrap}
 .admin-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}.admin-section-head .admin-back{margin:0}
 @media(max-width:380px){.admin-groups{grid-template-columns:1fr}.admin-group-card{min-height:130px}}
+
+/* Admin user accordion and compact member rows */
+.admin-user-group{margin:10px 0;border:1px solid #d2b77e;border-radius:15px;background:#fff8eb;overflow:hidden}
+.admin-user-group-summary{display:flex;align-items:center;gap:8px;padding:14px;color:#174e49;font-weight:800;cursor:pointer;list-style:none}
+.admin-user-group-summary::-webkit-details-marker{display:none}
+.admin-user-group-summary:after{content:'＋';margin-inline-start:auto;color:#956323;font-size:18px}
+.admin-user-group[open]>.admin-user-group-summary:after{content:'−'}
+.admin-user-group-content{padding:0 10px 10px}
+.admin-user-entry{border-top:1px solid #ead9bb}
+.admin-user-row{display:flex;align-items:center;gap:10px;width:100%;padding:12px 4px;border:0;background:transparent;color:#21433d;text-align:right;cursor:pointer}
+.admin-user-row span{flex:1;font-weight:700}
+.admin-user-row small{direction:ltr;color:#68736c;font-size:12px}
+.admin-user-row b{font-size:11px;color:#956323;white-space:nowrap}
+.admin-user-detail{margin:8px 0 14px!important}
 </style>
 </head>
 <body>
@@ -594,13 +608,15 @@ async admin(){
         for(const x of fp.data||[])forumMap[x.user_id]=x;
         for(const x of bl.data||[])pointMap[x.user_id]=Number(x.membership_points||0);
         const keys=[['cafe.manage','کافه'],['library.manage','کتابخانه'],['store.manage','فروشگاه'],['events.manage','رویدادها'],['forum.moderate','تالار'],['users.manage','کاربران']];
-        const makeUserCard=p=>{
-          const roles=roleMap[p.id]||[],role=roles.includes('super_admin')?'super_admin':roles.some(x=>x!=='member')?'admin':'member';
+        const makeUserDetails=p=>{
+          const roles=roleMap[p.id]||[],role=roles.includes('super_admin')?'super_admin':roles.includes('admin')?'admin':'member';
           const checks=keys.map(([key,label])=>{const v=permMap[p.id+'|'+key]||{};return '<div class="card" style="padding:10px"><b>'+label+'</b><div class="row" style="flex-wrap:wrap">'+[['view','مشاهده'],['create','ایجاد'],['update','ویرایش'],['delete','حذف']].map(([a,t])=>'<label style="margin:4px"><input type="checkbox" id="perm_'+p.id+'_'+key+'_'+a+'" '+(v['can_'+a]?'checked':'')+'> '+t+'</label>').join('')+'</div><button class="btn o s" onclick="saveUserPermission(\''+p.id+'\',\''+key+'\')">ذخیره مجوز '+label+'</button></div>'}).join('');
-          return '<div class="card admin-user-card" style="margin-top:10px"><h3>'+esc(p.display_name||'بدون نام')+'</h3><p>'+esc(p.phone||'')+'</p><label>نقش</label><select id="role_'+p.id+'"><option value="member" '+(role==='member'?'selected':'')+'>عضو</option><option value="admin" '+(role==='admin'?'selected':'')+'>مدیر دارای مجوزهای انتخابی</option><option value="super_admin" '+(role==='super_admin'?'selected':'')+'>مدیر ارشد</option></select><button class="btn s" onclick="saveUserRole(\''+p.id+'\')">ذخیره نقش</button><label><input type="checkbox" id="suspend_'+p.id+'" '+(p.is_suspended?'checked':'')+'> تعلیق حساب</label><button class="btn o s" onclick="setUserSuspension(\''+p.id+'\')">ذخیره وضعیت حساب</button><label><input type="checkbox" id="topic_'+p.id+'" '+(!!forumMap[p.id]?.can_create_topic?'checked':'')+'> اجازه ایجاد تاپیک</label><button class="btn o s" onclick="setForumPermission(\''+p.id+'\')">ذخیره مجوز تالار</button>'+checks+'</div>';
+          return '<div class="card admin-user-detail hidden" id="admin_user_detail_'+p.id+'" style="margin:8px 0 14px"><div class="row"><h3>جزئیات دسترسی</h3><button type="button" class="admin-back" onclick="toggleAdminUserDetails(\''+p.id+'\')">بستن جزئیات</button></div><label>نقش</label><select id="role_'+p.id+'"><option value="member" '+(role==='member'?'selected':'')+'>عضو</option><option value="admin" '+(role==='admin'?'selected':'')+'>مدیر دارای مجوزهای انتخابی</option><option value="super_admin" '+(role==='super_admin'?'selected':'')+'>مدیر ارشد</option></select><button class="btn s" onclick="saveUserRole(\''+p.id+'\')">ذخیره نقش</button><label><input type="checkbox" id="suspend_'+p.id+'" '+(p.is_suspended?'checked':'')+'> تعلیق حساب</label><button class="btn o s" onclick="setUserSuspension(\''+p.id+'\')">ذخیره وضعیت حساب</button><label><input type="checkbox" id="topic_'+p.id+'" '+(!!forumMap[p.id]?.can_create_topic?'checked':'')+'> اجازه ایجاد تاپیک</label><button class="btn o s" onclick="setForumPermission(\''+p.id+'\')">ذخیره مجوز تالار</button>'+checks+'</div>';
         };
+        const makeUserRow=p=>'<div class="admin-user-entry" data-user-name="'+esc(p.display_name||'بدون نام')+'"><button type="button" class="admin-user-row" onclick="toggleAdminUserDetails(\''+p.id+'\')"><span>'+esc(p.display_name||'بدون نام')+'</span><small>'+esc(p.phone||'شماره ثبت نشده')+'</small><b>جزئیات ←</b></button>'+makeUserDetails(p)+'</div>';
         const users=pr.data||[];
-        const managers=users.filter(p=>(roleMap[p.id]||[]).some(x=>x==='admin'||x==='super_admin')).sort((a,b)=>(roleMap[b.id]||[]).includes('super_admin')?1:-1);
+        const superAdmins=users.filter(p=>(roleMap[p.id]||[]).includes('super_admin'));
+        const admins=users.filter(p=>!(roleMap[p.id]||[]).includes('super_admin')&&(roleMap[p.id]||[]).includes('admin'));
         const members=users.filter(p=>!(roleMap[p.id]||[]).some(x=>x==='admin'||x==='super_admin'));
         const levels=(lv.data||[]).slice().sort((a,b)=>Number(b.min_points)-Number(a.min_points));
         const groups=new Map();
@@ -612,9 +628,10 @@ async admin(){
           const key=tier?'level_'+tier.id:'level_default';
           groups.get(key).users.push(p);
         }
-        const managerHtml='<section class="admin-user-group"><div class="sec">مدیران <span class="badge">'+fa(managers.length)+'</span></div><p class="sub">مدیران دارای نقش مدیریتی و مدیر ارشد در این بخش جداگانه نمایش داده می‌شوند.</p>'+ (managers.map(makeUserCard).join('')||'<div class="empty">مدیری ثبت نشده است.</div>')+'</section>';
-        const memberHtml=[...groups.entries()].filter(([,g])=>g.users.length).map(([key,g])=>'<section class="admin-user-group" style="margin-top:18px"><div class="sec">'+esc(g.title)+' <span class="badge">'+fa(g.users.length)+'</span></div>'+g.users.map(makeUserCard).join('')+'</section>').join('');
-        body='<div class="card"><label for="adminUserSearch">جست‌وجوی کاربر بر اساس نام</label><input id="adminUserSearch" type="search" placeholder="نام کاربر را وارد کنید..." oninput="filterAdminUsers()"><p class="sub">تعداد کاربران: '+fa(users.length)+' · مدیران: '+fa(managers.length)+' · اعضا: '+fa(members.length)+'</p></div><div id="adminUserGroups">'+managerHtml+memberHtml+'</div><div id="adminUserNoResult" class="empty" style="display:none">کاربری با این نام پیدا نشد.</div>';
+        const groupHtml=(title,items,icon='')=>'<details class="admin-user-group"><summary class="admin-user-group-summary">'+icon+' '+esc(title)+' <span class="badge">'+fa(items.length)+'</span></summary><div class="admin-user-group-content">'+(items.map(makeUserRow).join('')||'<div class="empty">عضوی در این گروه ثبت نشده است.</div>')+'</div></details>';
+        const managerHtml=groupHtml('مدیران ارشد',superAdmins,'★')+groupHtml('مدیران',admins,'◆');
+        const memberHtml=[...groups.entries()].filter(([,g])=>g.users.length).map(([key,g])=>groupHtml(g.title,g.users,'●')).join('');
+        body='<div class="card"><label for="adminUserSearch">جست‌وجوی کاربر بر اساس نام</label><input id="adminUserSearch" type="search" placeholder="نام کاربر را وارد کنید..." oninput="filterAdminUsers()"><p class="sub">تعداد کاربران: '+fa(users.length)+' · مدیران ارشد: '+fa(superAdmins.length)+' · مدیران: '+fa(admins.length)+' · اعضا: '+fa(members.length)+'</p></div><div id="adminUserGroups">'+managerHtml+memberHtml+'</div><div id="adminUserNoResult" class="empty" style="display:none">کاربری با این نام پیدا نشد.</div>';
       }
     }
   }
@@ -626,18 +643,26 @@ async admin(){
 }};
 
 
+function toggleAdminUserDetails(id){
+ const detail=$('admin_user_detail_'+id);if(!detail)return;
+ const opening=detail.classList.contains('hidden');
+ document.querySelectorAll('#adminUserGroups .admin-user-detail').forEach(x=>x.classList.add('hidden'));
+ if(opening)detail.classList.remove('hidden');
+}
 function filterAdminUsers(){
  const q=($('adminUserSearch')?.value||'').trim().toLocaleLowerCase();
  let visible=0;
  document.querySelectorAll('#adminUserGroups .admin-user-group').forEach(group=>{
   let count=0;
-  group.querySelectorAll('.admin-user-card').forEach(card=>{
-   const name=(card.querySelector('h3')?.textContent||'').toLocaleLowerCase();
+  group.querySelectorAll('.admin-user-entry').forEach(entry=>{
+   const name=(entry.dataset.userName||'').toLocaleLowerCase();
    const show=!q||name.includes(q);
-   card.style.display=show?'':'none';
+   entry.style.display=show?'':'none';
    if(show){count++;visible++;}
   });
   group.style.display=count?'':'none';
+  if(q&&count)group.open=true;
+  if(!q)group.open=false;
  });
  const empty=$('adminUserNoResult');if(empty)empty.style.display=visible?'none':'block';
 }
