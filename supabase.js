@@ -53,7 +53,7 @@
       const pending=await userContextPending;
       if(pending?.authUser?.id===user.id) return pending;
     }
-    userContextPending=(async()=>{
+    const pendingPromise=(async()=>{
       const [{data:profile,error:pe},{data:roles,error:re},{data:forumPermission,error:fe},{data:adminPermissions,error:ae}] = await Promise.all([
         sb.from("profiles").select("*").eq("id",user.id).maybeSingle(),
         sb.from("user_roles").select("role").eq("user_id",user.id),
@@ -73,12 +73,13 @@
         can_create_topic:!!profile?.can_create_topic||!!forumPermission?.can_create_topic, is_super_admin:roleRows.some(x=>x.role==="super_admin"), permissions:(adminPermissions||[]).filter(x=>x.can_view).map(x=>x.permission_key)
       }};
     })();
+    userContextPending=pendingPromise;
     try {
-      const value=await userContextPending;
+      const value=await pendingPromise;
       if(value.authUser.id===user.id) userContextCache={userId:user.id,time:Date.now(),value};
       return value;
     } finally {
-      userContextPending=null;
+      if(userContextPending===pendingPromise) userContextPending=null;
     }
   }
   const getProfile = async id => {
