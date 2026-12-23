@@ -494,33 +494,8 @@ async forum(loadMore=false){
     return '<article class="card"><div class="row">'+(a.avatar_url?'<img src="'+esc(a.avatar_url)+'" style="width:34px;height:34px;border-radius:50%;object-fit:cover">':'<span>👤</span>')+'<b>'+esc(a.display_name||'عضو سیمرغ')+'</b><small>'+when(t.created_at)+'</small></div><h2 class="topic-title">'+esc(t.title)+'</h2><p>'+esc(t.body)+'</p>'+(pics?'<div class="forum-images '+(picRows.length===1?'one':'multi')+'">'+pics+'</div>':'')+'<div class="topic-comments"><button class="btn o" id="topicToggle_'+t.id+'" onclick="toggleTopicComments(\''+t.id+'\')">نمایش پاسخ‌ها ('+fa(Number(t.comment_count||0)||rootComments.length)+')</button><div id="topicComments_'+t.id+'" class="hidden"><div id="topicCommentList_'+t.id+'">'+rootComments.map(renderComment).join('')+'</div><button class="btn o s '+(rootComments.length<5?'hidden':'')+'" id="topicMore_'+t.id+'" onclick="loadMoreTopicComments(\''+t.id+'\')">نمایش پاسخ‌های بیشتر</button></div>'+(U?'<button class="btn o s" onclick="replyForum(\''+t.id+'\',null)">ثبت پاسخ جدید</button>':'')+'</div>'+((U&&(U.is_super_admin||(U.permissions||[]).includes('forum.moderate')))?'<button class="btn r s" onclick="hideForumTopic(\''+t.id+'\')">پنهان‌کردن تاپیک</button>':'')+'</article>';
   }).join('');
   const intro=forumPage===0?(canCreate?'<button class="btn" onclick="newForumTopic()">+ ایجاد تاپیک جدید</button>':!U?'<div class="card"><p>برای ایجاد تاپیک یا ثبت دیدگاه وارد حساب شوید.</p><button class="btn o" onclick="requireLogin()">ورود یا ثبت‌نام</button></div>':'<p class="sub">برای ایجاد تاپیک باید مجوز مدیر تالار را داشته باشید.</p>'):'';
-  $('main').innerHTML=(loadMore?$('main').innerHTML.replace(/<button id="forumMore"[^>]*>.*?<\\/button>/,''):intro)+cards+(topics&&topics.length===20?'<button id="forumMore" class="btn o" onclick="forum(true)">نمایش تاپیک‌های بیشتر</button>':'');
+  $('main').innerHTML=(loadMore?$('main').innerHTML.replace($('forumMore')?.outerHTML||'',''):intro)+cards+(topics&&topics.length===20?'<button id="forumMore" class="btn o" onclick="forum(true)">نمایش تاپیک‌های بیشتر</button>':'');
 },
-
-async function toggleTopicComments(topicId){
- const box=$('topicComments_'+topicId),btn=$('topicToggle_'+topicId);if(!box)return;
- const opening=box.classList.contains('hidden');box.classList.toggle('hidden');
- if(opening&&btn)btn.textContent='بستن پاسخ‌ها';
- else if(btn)btn.textContent='نمایش پاسخ‌ها';
-}
-async function loadMoreTopicComments(topicId){
- const state=cache['topicComments_'+topicId]||{offset:0,hasMore:true};if(!state.hasMore)return;
- const {data,error}=await sb.from('forum_comments').select('*').eq('topic_id',topicId).eq('status','published').is('parent_id',null).order('created_at',{ascending:false}).range(state.offset,state.offset+9);
- if(error)return toast('دریافت پاسخ‌های بیشتر ناموفق بود');
- const rows=data||[];const authorIds=[...new Set(rows.map(x=>x.user_id))];
- const {data:authors=[]}=authorIds.length?await sb.from('forum_public_profiles').select('*').in('id',authorIds):{data:[]};
- Object.assign(cache.forumCommentAuthors||{},Object.fromEntries(authors.map(x=>[x.id,x])));
- const cmap=cache.forumCommentAuthors||{};
- const html=rows.map(c=>{const a=cmap[c.user_id]||{};return '<div class="card" style="margin:8px 0;padding:10px"><div class="row"><b>'+esc(a.display_name||'عضو سیمرغ')+'</b><small>'+when(c.created_at)+'</small></div><p>'+esc(c.body)+'</p><button class="btn o s" onclick="toggleForumReplies(\''+c.id+'\')">نمایش پاسخ‌ها</button><div id="replies_'+c.id+'" class="comment-replies hidden"></div>'+(U?'<button class="btn o s" onclick="replyForum(\''+topicId+'\',\''+c.id+'\')">پاسخ به دیدگاه</button>':'')+'</div>';}).join('');
- $('topicCommentList_'+topicId).insertAdjacentHTML('beforeend',html);state.offset+=rows.length;state.hasMore=rows.length===10;cache['topicComments_'+topicId]=state;$('topicMore_'+topicId)?.classList.toggle('hidden',!state.hasMore);
-}
-async function toggleForumReplies(commentId){
- const box=$('replies_'+commentId);if(!box)return;
- if(!box.dataset.loaded){const {data,error}=await sb.from('forum_comments').select('*').eq('parent_id',commentId).eq('status','published').order('created_at',{ascending:true}).limit(100);if(error)return toast('دریافت پاسخ‌ها ناموفق بود');
- const rows=data||[],ids=[...new Set(rows.map(x=>x.user_id))],{data:authors=[]}=ids.length?await sb.from('forum_public_profiles').select('*').in('id',ids):{data:[]};const map=Object.fromEntries(authors.map(x=>[x.id,x]));
- box.innerHTML=rows.map(c=>'<div class="card" style="margin:6px 0;padding:8px"><b>'+esc(map[c.user_id]?.display_name||'عضو سیمرغ')+'</b><p>'+esc(c.body)+'</p><small>'+when(c.created_at)+'</small></div>').join('')||'<p class="sub">پاسخی ثبت نشده است.</p>';box.dataset.loaded='1';}
- box.classList.toggle('hidden');
-}
 
 async admin(){
   if(!requireLogin())return;
@@ -600,6 +575,31 @@ async admin(){
   $('main').innerHTML=head+body;
 }};
 
+
+async function toggleTopicComments(topicId){
+ const box=$('topicComments_'+topicId),btn=$('topicToggle_'+topicId);if(!box)return;
+ const opening=box.classList.contains('hidden');box.classList.toggle('hidden');
+ if(opening&&btn)btn.textContent='بستن پاسخ‌ها';
+ else if(btn)btn.textContent='نمایش پاسخ‌ها';
+}
+async function loadMoreTopicComments(topicId){
+ const state=cache['topicComments_'+topicId]||{offset:0,hasMore:true};if(!state.hasMore)return;
+ const {data,error}=await sb.from('forum_comments').select('*').eq('topic_id',topicId).eq('status','published').is('parent_id',null).order('created_at',{ascending:false}).range(state.offset,state.offset+9);
+ if(error)return toast('دریافت پاسخ‌های بیشتر ناموفق بود');
+ const rows=data||[];const authorIds=[...new Set(rows.map(x=>x.user_id))];
+ const {data:authors=[]}=authorIds.length?await sb.from('forum_public_profiles').select('*').in('id',authorIds):{data:[]};
+ Object.assign(cache.forumCommentAuthors||{},Object.fromEntries(authors.map(x=>[x.id,x])));
+ const cmap=cache.forumCommentAuthors||{};
+ const html=rows.map(c=>{const a=cmap[c.user_id]||{};return '<div class="card" style="margin:8px 0;padding:10px"><div class="row"><b>'+esc(a.display_name||'عضو سیمرغ')+'</b><small>'+when(c.created_at)+'</small></div><p>'+esc(c.body)+'</p><button class="btn o s" onclick="toggleForumReplies(\''+c.id+'\')">نمایش پاسخ‌ها</button><div id="replies_'+c.id+'" class="comment-replies hidden"></div>'+(U?'<button class="btn o s" onclick="replyForum(\''+topicId+'\',\''+c.id+'\')">پاسخ به دیدگاه</button>':'')+'</div>';}).join('');
+ $('topicCommentList_'+topicId).insertAdjacentHTML('beforeend',html);state.offset+=rows.length;state.hasMore=rows.length===10;cache['topicComments_'+topicId]=state;$('topicMore_'+topicId)?.classList.toggle('hidden',!state.hasMore);
+}
+async function toggleForumReplies(commentId){
+ const box=$('replies_'+commentId);if(!box)return;
+ if(!box.dataset.loaded){const {data,error}=await sb.from('forum_comments').select('*').eq('parent_id',commentId).eq('status','published').order('created_at',{ascending:true}).limit(100);if(error)return toast('دریافت پاسخ‌ها ناموفق بود');
+ const rows=data||[],ids=[...new Set(rows.map(x=>x.user_id))],{data:authors=[]}=ids.length?await sb.from('forum_public_profiles').select('*').in('id',ids):{data:[]};const map=Object.fromEntries(authors.map(x=>[x.id,x]));
+ box.innerHTML=rows.map(c=>'<div class="card" style="margin:6px 0;padding:8px"><b>'+esc(map[c.user_id]?.display_name||'عضو سیمرغ')+'</b><p>'+esc(c.body)+'</p><small>'+when(c.created_at)+'</small></div>').join('')||'<p class="sub">پاسخی ثبت نشده است.</p>';box.dataset.loaded='1';}
+ box.classList.toggle('hidden');
+}
 
 async function reviewMemberBook(id,status){const {error}=await sb.from('member_loan_books').update({status,reviewed_by:U.id,reviewed_at:new Date().toISOString()}).eq('id',id);if(error)return toast(error.message);toast(status==='approved'?'کتاب تأیید و منتشر شد':'وضعیت کتاب تغییر کرد');go('admin');}
 function openClubBookForm(){openM('<h3>ثبت کتاب دورهمی</h3><label>عنوان کتاب</label><input id="clubTitle"><label>نویسنده</label><input id="clubAuthor"><label>نوع</label><select id="clubType"><option value="meeting">کتاب دورهمی</option><option value="recommended">کتاب معرفی‌شده</option></select><label>توضیحات</label><textarea id="clubDesc" rows="3"></textarea><label>آدرس تصویر جلد</label><input id="clubImage"><label><input id="clubAvailable" type="checkbox" checked> موجود است</label><button class="btn" onclick="saveClubBook()">ثبت کتاب</button><button class="btn o" onclick="closeM()">انصراف</button>');}
