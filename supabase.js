@@ -136,6 +136,35 @@
     const pageOffset=Math.max(0,Number(params.get("offset"))||0),pageLimit=(params.has("offset")||params.has("limit"))?Math.min(100,Math.max(1,Number(params.get("limit"))||24)):999;
     if(p==="/login"&&method==="POST") return ok(await login(body||{}));
     if(p==="/register"&&method==="POST") return ok(await register(body||{}));
+    // Guest mode: allow read-only access to explicitly public catalog/content routes.
+    // All account-specific routes and every write still require a real Supabase session.
+    const {data:{session:currentSession}}=await sb.auth.getSession();
+    if(!currentSession?.user && method==="GET"){
+      if(p==="/cafe-categories") return ok((await rows("cafe_categories")).filter(x=>x.is_active).map(x=>({id:x.id,name:x.name,image_url:x.image_path,description:x.description})));
+      if(p==="/book-categories") return ok((await rows("book_categories")).filter(x=>x.is_active).map(x=>({id:x.id,name:x.name,image_url:x.image_path,description:x.description})));
+      if(p==="/store-categories") return ok((await rows("store_categories")).filter(x=>x.is_active).map(x=>({id:x.id,name:x.name,image_url:x.image_path,description:x.description})));
+      if(p==="/menu"){
+        const {data,error}=await sb.from("cafe_products").select("*,category:cafe_categories(name)").eq("is_available",true).order("sort_order",{ascending:true}).order("id",{ascending:true}).range(pageOffset,pageOffset+pageLimit);
+        if(error)throw error;
+        return ok((data||[]).map(x=>({id:x.id,name:x.name,description:x.description,price:x.price_toman,image_url:x.image_path,category:x.category?.name||"سایر"})));
+      }
+      if(p==="/books"){
+        const {data,error}=await sb.from("books").select("*,category:book_categories(name)").eq("is_active",true).order("title",{ascending:true}).order("id",{ascending:true}).range(pageOffset,pageOffset+pageLimit);
+        if(error)throw error;
+        return ok((data||[]).map(x=>({id:x.id,title:x.title,author:x.author,description:x.description,category:x.category?.name||"",status:x.available_copies>0?"available":"loaned",price:x.sale_price_toman,image_url:x.cover_path,type:x.book_type})));
+      }
+      if(p==="/events"){
+        const {data,error}=await sb.from("events").select("*").eq("status","published").order("starts_at",{ascending:true}).order("id",{ascending:true}).range(pageOffset,pageOffset+pageLimit);
+        if(error)throw error;
+        return ok((data||[]).map(e=>({id:e.id,title:e.title,description:e.description,event_date:e.starts_at,image_url:e.poster_path,location:e.location||"",capacity:e.capacity_people,required_teammates:e.required_teammates,event_type:e.event_type,registration_open:e.event_type==="timed"&&e.is_registration_open,mine:false,registered:0,points:e.award_points_when==="registration"?e.points_on_registration:e.award_points_when==="attendance"?e.points_on_attendance:0,rules_text:e.rules_text})));
+      }
+      if(p==="/art"){
+        const {data,error}=await sb.from("store_products").select("*,category:store_categories(name)").eq("is_available",true).order("name",{ascending:true}).order("id",{ascending:true}).range(pageOffset,pageOffset+pageLimit);
+        if(error)throw error;
+        return ok((data||[]).map(x=>({id:x.id,name:x.name,category:x.category?.name||"سایر",description:x.description,price:x.price_toman,image_url:x.image_path,stock_status:x.stock_status||"in_stock",allow_custom:!!x.allow_custom})));
+      }
+      throw new Error("برای استفاده از این امکان ابتدا وارد حساب کاربری شوید");
+    }
     const ctx=await userContext(),uid=ctx.authUser.id;
     if(ctx.profile.is_suspended && method!=="GET" && p!=="/notifications/read") throw new Error("حساب شما تعلیق شده است؛ فقط امکان مشاهده محتوا را دارید");
     if(p==="/cafe-categories"&&method==="GET") return ok((await rows("cafe_categories")).filter(x=>x.is_active).map(x=>({id:x.id,name:x.name,image_url:x.image_path,description:x.description})));
