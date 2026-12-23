@@ -29,8 +29,11 @@ create table if not exists public.member_loan_books (
   status text not null default 'pending' check (status in ('pending','approved','rejected')),
   reviewed_by uuid references auth.users(id),
   reviewed_at timestamptz,
+  admin_note text,
   created_at timestamptz not null default now()
 );
+
+alter table public.member_loan_books add column if not exists admin_note text;
 
 create index if not exists member_loan_books_status_created_idx
   on public.member_loan_books(status, created_at desc);
