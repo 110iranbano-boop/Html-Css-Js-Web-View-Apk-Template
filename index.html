@@ -365,16 +365,17 @@ async cafe(){
   /* کافه فقط نمایش منو است؛ سفارش‌گیری تعریف نشده است */
 },
 async library(){
-  const [b,l,c,shared,club]=await Promise.all([
+  const [b,l,c,shared,club,mineShared]=await Promise.all([
     pageCacheFresh('library')?{ok:true,d:cache.bookRows}:api('/books?offset=0&limit='+PAGE_SIZE,{skipCache:true}),
     U?api('/loan-requests/my'):Promise.resolve({ok:true,d:[]}),
     api('/book-categories'),
     sb.from('member_loan_books').select('*').eq('status','approved').order('created_at',{ascending:false}),
-    sb.from('book_club_books').select('*').eq('is_active',true).order('created_at',{ascending:false})
+    sb.from('book_club_books').select('*').eq('is_active',true).order('created_at',{ascending:false}),
+    U?sb.from('member_loan_books').select('*').eq('owner_id',U.id).order('created_at',{ascending:false}):Promise.resolve({data:[],error:null})
   ]);
   if(!b.ok)return $('main').innerHTML='<div class="empty">بارگذاری کتاب‌ها ناموفق بود</div>';
   if(!pageCacheFresh('library')){cache.bookRows=(b.d||[]).slice(0,PAGE_SIZE);cache.pageTimes=cache.pageTimes||{};cache.pageTimes.library=Date.now();cache.hasMore=cache.hasMore||{};cache.hasMore.library=(b.d||[]).length>PAGE_SIZE;}
-  cache.books=cache.bookRows;cache.bookCats=c.ok?c.d:[];cache.memberLoanBooks=shared.error?[]:(shared.data||[]);cache.clubBooks=club.error?[]:(club.data||[]);
+  cache.books=cache.bookRows;cache.bookCats=c.ok?c.d:[];cache.memberLoanBooks=shared.error?[]:(shared.data||[]);cache.myMemberLoanBooks=mineShared.error?[]:(mineShared.data||[]);cache.clubBooks=club.error?[]:(club.data||[]);
   const pend=new Set((l.ok?l.d:[]).filter(x=>x.status==='pending').map(x=>x.book_id));
   const T=[['sale','فروش'],['loan','امانت کتاب'],['club','دورهمی هفتگی کتاب']];
   const requestForm='<div class="card"><h3>درخواست تهیه کتاب</h3><p>اگر کتاب موردنظرتان در فهرست نیست، درخواست خرید آن را ثبت کنید.</p><label>عنوان کتاب</label><input id="rt" placeholder="عنوان کتاب"><label>نویسنده یا ناشر</label><input id="ra" placeholder="اختیاری"><label>توضیحات</label><textarea id="rd" rows="2"></textarea><button class="btn" onclick="sendBookReq()">ثبت درخواست خرید</button></div>';
@@ -387,7 +388,7 @@ async library(){
     const rows=cache.bookRows.filter(x=>(x.type==='loan'||x.type==='both')&&(!cache.bookCat||x.category===cache.bookCat));
     body='<div class="sec">کتاب‌های امانی سیمرغ</div>'+rows.map(x=>'<div class="card book-card">'+(x.image_url?'<img class="book-cover" src="'+esc(x.image_url)+'" alt="جلد '+esc(x.title)+'" loading="lazy">':'<div class="book-cover ph">📚</div>')+'<div style="flex:1"><h3>'+esc(x.title)+'</h3><p>'+esc(x.author||'')+'</p><p>'+ (x.status==='available'?badge('موجود','ok'):badge('امانت داده شده','no'))+'</p>'+(x.status!=='available'?'' :pend.has(x.id)?badge('درخواست شما در حال بررسی است'):'<button class="btn s" onclick="reqLoan('+x.id+')">درخواست امانت</button>')+'<button class="btn o s" onclick="showBookDetails(\'loan\','+x.id+')">مشاهده جزئیات</button></div></div>').join('')||'<div class="empty">کتاب امانی سیمرغ ثبت نشده است</div>';
     body+='<div class="sec">کتاب‌های اعضا برای امانت</div>'+cache.memberLoanBooks.map(x=>'<div class="card book-card">'+(x.image_url?'<img class="book-cover" src="'+esc(x.image_url)+'" alt="جلد '+esc(x.title)+'" loading="lazy">':'<div class="book-cover ph">📚</div>')+'<div style="flex:1"><h3>'+esc(x.title)+'</h3><p>'+esc(x.author||'')+'</p><p>'+ (x.is_available?badge('موجود','ok'):badge('غیرموجود','no'))+'</p><button class="btn o s" onclick="showMemberBookDetails(\''+x.id+'\')">مشاهده جزئیات</button>'+(x.is_available?'<button class="btn s" onclick="requestMemberLoan(\''+x.id+'\')">درخواست امانت</button>':'')+'</div></div>').join('')||'<div class="empty">هنوز کتاب تأییدشده‌ای از اعضا ثبت نشده است.</div>';
-    body+='<div class="card"><h3>ثبت کتاب شخصی برای امانت دادن</h3><p>کتاب پس از بررسی و تأیید مدیر در فهرست عمومی قرار می‌گیرد.</p><button class="btn" onclick="openMemberBookForm()">معرفی کتاب برای امانت</button></div>';
+    body+='<div class="sec">وضعیت کتاب‌های معرفی‌شده من</div>'+(cache.myMemberLoanBooks.map(x=>'<div class="card"><h3>'+esc(x.title)+'</h3>'+badge(x.status==='pending'?'در انتظار تأیید':x.status==='approved'?'تأیید و منتشر شده':'رد شده',x.status==='approved'?'ok':x.status==='rejected'?'no':'')+(x.status==='rejected'&&x.admin_note?'<p>'+esc(x.admin_note)+'</p>':'')+'</div>').join('')||'<div class="empty">کتابی برای امانت معرفی نکرده‌اید.</div>')+'<div class="card"><h3>ثبت کتاب شخصی برای امانت دادن</h3><p>کتاب پس از بررسی و تأیید مدیر در فهرست عمومی قرار می‌گیرد.</p><button class="btn" onclick="openMemberBookForm()">معرفی کتاب برای امانت</button></div>';
     body+='<div class="card"><h3>درخواست امانت کتابی دیگر</h3><label>عنوان کتاب</label><input id="loanRequestTitle"><label>نویسنده (اختیاری)</label><input id="loanRequestAuthor"><button class="btn" onclick="submitWantedLoanBook()">ثبت درخواست امانت</button></div>';
   } else {
     const current=cache.clubBooks.filter(x=>x.book_type==='meeting'),recommended=cache.clubBooks.filter(x=>x.book_type==='recommended');
