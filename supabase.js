@@ -23,27 +23,63 @@
   };
   const fail = e => ({ok:false,d:{error:e?.message || "عملیات انجام نشد"}});
   const ok = d => ({ok:true,d});
+  // Reuse the session context across API calls. The short TTL avoids repeating
+  // the same profile/role/permission queries for every screen request.
+  const USER_CONTEXT_TTL = 30000;
+  let userContextCache = null;
+  let userContextPending = null;
+  function invalidateUserContext(){
+    userContextCache = null;
+    userContextPending = null;
+  }
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT" || event === "SIGNED_IN" ||
+        event === "TOKEN_REFRESHED" || event === "USER_UPDATED" ||
+        event === "PASSWORD_RECOVERY") invalidateUserContext();
+  });
   async function userContext(){
-    const {data:{user},error}=await sb.auth.getUser();
-    if(error||!user) throw new Error("ابتدا وارد حساب شوید");
-    const [{data:profile,error:pe},{data:roles,error:re},{data:forumPermission,error:fe},{data:adminPermissions,error:ae}] = await Promise.all([
-      sb.from("profiles").select("*").eq("id",user.id).maybeSingle(),
-      sb.from("user_roles").select("role").eq("user_id",user.id),
-      sb.from("forum_permissions").select("can_create_topic").eq("user_id",user.id).maybeSingle(),
-      sb.from("admin_permissions").select("permission_key,can_view,can_create,can_update,can_delete").eq("user_id",user.id)
-    ]);
-    if(pe) throw pe; if(re) throw re; if(fe && fe.code!=="PGRST116") throw fe; if(ae) throw ae;
-    const roleRows=roles||[];
-    const role=roleRows.some(x=>["super_admin","admin","manager","librarian","cafe_manager","store_manager","event_manager","moderator"].includes(x.role))||(adminPermissions||[]).length?"admin":"user";
-    return {authUser:user,profile:profile||{},roles:roleRows,user:{
-      id:user.id, phone:profile?.phone || user.phone || user.user_metadata?.phone || "",
-      full_name:profile?.display_name || user.user_metadata?.full_name || user.user_metadata?.display_name || "",
-      username:profile?.username || "", avatar_url:profile?.avatar_url || "",
-      avatar_key:profile?.avatar_key || "", bio:profile?.bio || "",
-      role, member_code:"S-"+user.id.slice(0,8).toUpperCase(),
-      is_suspended:!!profile?.is_suspended, profile_visibility:profile?.profile_visibility||"private", membership_level_id:profile?.membership_level_id||null,
-      can_create_topic:!!profile?.can_create_topic||!!forumPermission?.can_create_topic, is_super_admin:roleRows.some(x=>x.role==="super_admin"), permissions:(adminPermissions||[]).filter(x=>x.can_view).map(x=>x.permission_key)
-    }};
+    // getSession reads the SDK-managed session; RLS remains the authority for
+    // every database operation. Do not use this client cache as authorization.
+    const {data:{session},error}=await sb.auth.getSession();
+    const user=session?.user;
+    if(error||!user) {
+      invalidateUserContext();
+      throw new Error("ابتدا وارد حساب شوید");
+    }
+    const now=Date.now();
+    if(userContextCache && userContextCache.userId===user.id &&
+       now-userContextCache.time<USER_CONTEXT_TTL) return userContextCache.value;
+    if(userContextPending) {
+      const pending=await userContextPending;
+      if(pending?.authUser?.id===user.id) return pending;
+    }
+    userContextPending=(async()=>{
+      const [{data:profile,error:pe},{data:roles,error:re},{data:forumPermission,error:fe},{data:adminPermissions,error:ae}] = await Promise.all([
+        sb.from("profiles").select("*").eq("id",user.id).maybeSingle(),
+        sb.from("user_roles").select("role").eq("user_id",user.id),
+        sb.from("forum_permissions").select("can_create_topic").eq("user_id",user.id).maybeSingle(),
+        sb.from("admin_permissions").select("permission_key,can_view,can_create,can_update,can_delete").eq("user_id",user.id)
+      ]);
+      if(pe) throw pe; if(re) throw re; if(fe && fe.code!=="PGRST116") throw fe; if(ae) throw ae;
+      const roleRows=roles||[];
+      const role=roleRows.some(x=>["super_admin","admin","manager","librarian","cafe_manager","store_manager","event_manager","moderator"].includes(x.role))||(adminPermissions||[]).length?"admin":"user";
+      return {authUser:user,profile:profile||{},roles:roleRows,user:{
+        id:user.id, phone:profile?.phone || user.phone || user.user_metadata?.phone || "",
+        full_name:profile?.display_name || user.user_metadata?.full_name || user.user_metadata?.display_name || "",
+        username:profile?.username || "", avatar_url:profile?.avatar_url || "",
+        avatar_key:profile?.avatar_key || "", bio:profile?.bio || "",
+        role, member_code:"S-"+user.id.slice(0,8).toUpperCase(),
+        is_suspended:!!profile?.is_suspended, profile_visibility:profile?.profile_visibility||"private", membership_level_id:profile?.membership_level_id||null,
+        can_create_topic:!!profile?.can_create_topic||!!forumPermission?.can_create_topic, is_super_admin:roleRows.some(x=>x.role==="super_admin"), permissions:(adminPermissions||[]).filter(x=>x.can_view).map(x=>x.permission_key)
+      }};
+    })();
+    try {
+      const value=await userContextPending;
+      if(value.authUser.id===user.id) userContextCache={userId:user.id,time:Date.now(),value};
+      return value;
+    } finally {
+      userContextPending=null;
+    }
   }
   const getProfile = async id => {
     const {data,error}=await sb.from("profiles").select("*").eq("id",id).single();
