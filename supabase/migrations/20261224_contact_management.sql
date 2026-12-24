@@ -287,3 +287,12 @@ begin
   return new;
 end;
 $$;
+
+-- Public directory contains only manager display names and assigned service areas (no contact details).
+create or replace view public.contact_public_managers as
+select distinct p.id,p.display_name,coalesce(cr.section_key,'general') as section_key
+from public.profiles p
+join public.user_roles ur on ur.user_id=p.id
+left join public.contact_routing cr on cr.manager_id=p.id
+where ur.role in ('admin','super_admin');
+grant select on public.contact_public_managers to anon,authenticated;
