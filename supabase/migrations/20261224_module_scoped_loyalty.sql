@@ -212,3 +212,66 @@ drop policy if exists member_point_activity_requests_module_manager_read on publ
 create policy member_point_activity_requests_module_manager_read
   on public.member_point_activity_requests for select to authenticated
   using (public.can_manage_loyalty_module(module_key,'view'));
+
+
+drop policy if exists reward_redemptions_module_manager_read on public.reward_redemptions;
+create policy reward_redemptions_module_manager_read on public.reward_redemptions
+  for select to authenticated
+  using (exists(
+    select 1 from public.rewards r
+    where r.id=reward_redemptions.reward_id
+      and public.can_manage_loyalty_module(r.module_key,'view')
+  ));
+
+create or replace function public.review_module_loyalty_redemption(
+  p_redemption_id uuid,
+  p_approve boolean,
+  p_module_key text,
+  p_admin_note text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.can_manage_loyalty_module(p_module_key,'update') then
+    raise exception 'برای مدیریت خدمات این بخش مجوز ندارید';
+  end if;
+  if not exists(
+    select 1 from public.reward_redemptions rr
+    join public.rewards r on r.id=rr.reward_id
+    where rr.id=p_redemption_id and r.module_key=p_module_key
+  ) then
+    raise exception 'درخواست خدمت این بخش پیدا نشد';
+  end if;
+  perform public.review_loyalty_redemption(p_redemption_id,p_approve,p_admin_note);
+end;
+$$;
+
+create or replace function public.deliver_module_loyalty_redemption(
+  p_redemption_id uuid,
+  p_module_key text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.can_manage_loyalty_module(p_module_key,'update') then
+    raise exception 'برای ثبت تحویل خدمات این بخش مجوز ندارید';
+  end if;
+  if not exists(
+    select 1 from public.reward_redemptions rr
+    join public.rewards r on r.id=rr.reward_id
+    where rr.id=p_redemption_id and r.module_key=p_module_key
+  ) then
+    raise exception 'درخواست خدمت این بخش پیدا نشد';
+  end if;
+  perform public.mark_loyalty_reward_delivered(p_redemption_id);
+end;
+$$;
+
+grant execute on function public.review_module_loyalty_redemption(uuid,boolean,text,text) to authenticated;
+grant execute on function public.deliver_module_loyalty_redemption(uuid,text) to authenticated;
