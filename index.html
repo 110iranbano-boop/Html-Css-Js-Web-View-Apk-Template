@@ -681,7 +681,7 @@ async admin(){
     {id:'events',title:'مدیریت رویدادها',desc:'رویدادها و ثبت‌نام شرکت‌کنندگان',icon:'📅',items:[['events','رویدادها و ثبت‌نام‌ها',can('events.manage')]]},
     {id:'forum',title:'مدیریت تالار',desc:'امتیاز و خدمات تالار گفت‌وگو',icon:'💬',items:[]},
      {id:'users',title:'مدیریت کاربران',desc:'سطح کاربری، نقش مدیریتی و تعیین دسترسی‌ها',icon:'👥',items:[['access','کاربران، سطوح و دسترسی‌ها',!!U.is_super_admin]]},
-    {id:'loyalty',title:'امتیازها و جوایز (مدیریت کل)',desc:'تنظیمات عمومی و سطوح عضویت',icon:'🏅',items:[['loyalty','سطوح عضویت و تنظیمات کلی',can('users.manage')]]}
+    
   ].map(g=>{const mk={library:'library',loans:'library',forum:'forum',events:'events',cafe:'cafe',store:'art'}[g.id],pk={library:'library.manage',loans:'library.manage',forum:'forum.moderate',events:'events.manage',cafe:'cafe.manage',store:'store.manage'}[g.id];if(mk&&(U.is_super_admin||P.includes(pk)))g.items.push(['moduleLoyalty','امتیاز و خدمات',true]);return({...g,items:g.items.filter(x=>x[2]).map(x=>x.slice(0,2))});}).filter(g=>g.items.length);
   const currentGroup=groups.find(g=>g.id===admGroup),currentItem=currentGroup?.items.find(x=>x[0]===admTab);
   if(!admGroup){$('main').innerHTML='<h2 class="admin-heading">پنل مدیریت</h2><p class="sub admin-intro">برای ورود به هر بخش، دسته‌بندی مربوط را انتخاب کنید.</p><div class="admin-groups">'+groups.map(g=>'<button class="admin-group-card" onclick="admGroup=\''+g.id+'\';admTab=\'\';go(\'admin\')"><span class="admin-group-icon">'+g.icon+'</span><strong>'+g.title+'</strong><small>'+g.desc+'</small><b>'+fa(g.items.length)+' بخش مدیریتی ←</b></button>').join('')+'</div>';return;}
