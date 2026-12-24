@@ -261,3 +261,25 @@ drop policy if exists contact_messages_update_own_attachment on public.contact_m
 -- Notifications expose only their read flag to the owning member.
 revoke update on public.contact_notifications from authenticated;
 grant update(is_read) on public.contact_notifications to authenticated;
+
+-- Allow cleanup only for an empty request owned by the member (e.g. failed first-message upload).
+grant delete on public.contact_requests to authenticated;
+drop policy if exists contact_requests_delete_empty_self on public.contact_requests;
+create policy contact_requests_delete_empty_self on public.contact_requests
+for delete to authenticated using(
+  user_id=auth.uid()
+  and not exists(select 1 from public.contact_messages m where m.request_id=contact_requests.id)
+);
+
+create or replace function public.notify_contact_status()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  if old.status is distinct from new.status
+     and old.last_message_at is not distinct from new.last_message_at
+     and auth.uid() is distinct from new.user_id then
+    insert into public.contact_notifications(user_id,request_id,title,body)
+    values(new.user_id,new.id,'تغییر وضعیت درخواست','وضعیت پرونده '||new.tracking_code||' به «'||new.status||'» تغییر کرد.');
+  end if;
+  return new;
+end;
+$$;
