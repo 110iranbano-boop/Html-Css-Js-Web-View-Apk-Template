@@ -1090,7 +1090,7 @@ async function deliverModuleRewardRequest(id,k){const {error}=await sb.rpc('deli
 
 
 /* ---------- ارتباط با مدیران ---------- */
-const CONTACT_TOPICS={suggestion:'پیشنهاد',criticism:'انتقاد',complaint:'شکایت',support:'پشتیبانی',collaboration:'درخواست همکاری',membership:'عضویت',management:'ارتباط با مدیریت',other:'سایر موارد'};
+const CONTACT_TOPICS={suggestion:'پیشنهاد',criticism:'انتقاد',complaint:'شکایت',manager_complaint:'شکایت از مدیران',support:'پشتیبانی',collaboration:'درخواست همکاری',membership:'عضویت',management:'ارتباط با مدیریت',other:'سایر موارد'};
 const CONTACT_SECTIONS={general:'عمومی',library:'کتابخانه',forum:'تالار',events:'رویدادها',cafe:'کافه',store:'فروشگاه',users:'حساب کاربری و عضویت',media:'رسانه'};
 const CONTACT_STATUSES={new:'جدید',in_progress:'در حال بررسی',awaiting_user:'منتظر پاسخ کاربر',answered:'پاسخ داده‌شده',closed:'بسته‌شده'};
 const contactBadge=s=>badge(CONTACT_STATUSES[s]||s,s==='closed'?'ok':'');
