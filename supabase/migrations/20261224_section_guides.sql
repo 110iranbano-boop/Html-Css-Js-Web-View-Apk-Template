@@ -57,6 +57,9 @@ grant execute on function public.can_manage_section_guides(text) to anon, authen
 
 alter table public.section_guides enable row level security;
 
+grant select on public.section_guides to anon, authenticated;
+grant insert, update, delete on public.section_guides to authenticated;
+
 drop policy if exists section_guides_read_published on public.section_guides;
 create policy section_guides_read_published
   on public.section_guides for select to anon, authenticated
