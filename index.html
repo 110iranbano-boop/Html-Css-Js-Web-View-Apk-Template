@@ -609,9 +609,9 @@ async account(){
   const progressPercent=upcomingLevel?Math.max(0,Math.min(100,Math.round((membershipPoints-progressStart)/Math.max(1,progressEnd-progressStart)*100))):100;
   const remainingPoints=upcomingLevel?Math.max(0,progressEnd-membershipPoints):0;
   const ladderHtml=[...levelRows].reverse().map((item,index)=>{
-    const achieved=membershipPoints>=Number(item.min_points||0),current=index===currentLevelIndex||(currentLevelIndex<0&&index===0);
-    const state=achieved?'completed':(current?'current':'locked'),symbol=achieved?'✓':(current?'●':'○');
-    return '<div class="membership-step '+state+'" style="--step-index:'+index+'"><span class="membership-step-mark">'+symbol+'</span><div class="membership-step-copy"><b>'+esc(item.name)+'</b><small>حداقل '+fa(item.min_points)+' امتیاز پیشرفت</small></div><span class="membership-step-state">'+(achieved?'تکمیل‌شده':(current?'سطح فعلی':'قفل'))+'</span></div>';
+    const achieved=membershipPoints>=Number(item.min_points||0),current=currentLevel?item===currentLevel:item===levelRows[0];
+    const state=current?'current':(achieved?'completed':'locked'),symbol=current?'●':(achieved?'✓':'○');
+    return '<div class="membership-step '+state+'" style="--step-index:'+index+'"><span class="membership-step-mark">'+symbol+'</span><div class="membership-step-copy"><b>'+esc(item.name)+'</b><small>حداقل '+fa(item.min_points)+' امتیاز پیشرفت</small></div><span class="membership-step-state">'+(current?'رتبه کنونی':(achieved?'تکمیل‌شده':'قفل'))+'</span></div>';
   }).join('')||'<div class="empty">سطحی برای عضویت تعریف نشده است.</div>';
   const profileAvatar=U.avatar_url?'<img src="'+esc(U.avatar_url)+'" class="membership-avatar">':'<div class="membership-avatar membership-avatar-placeholder">👤</div>';
   $("main").innerHTML=
