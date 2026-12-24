@@ -268,6 +268,7 @@ body{transition:background-image .15s ease}
 .guide-admin-card p{white-space:pre-wrap;line-height:1.8;font-size:12px}
 @media(max-width:380px){.membership-step{margin-inline-start:calc(var(--step-index)*4px);padding:7px}.membership-step-state{font-size:8px}.membership-progress-meta{font-size:10px}}
 
+.contact-thread{width:100%;text-align:right;cursor:pointer}
 </style>
 </head>
 <body>
@@ -422,7 +423,7 @@ function boot(){
   $('nav').innerHTML=N.map(([k,i,t])=>`<button data-k="${k}" onclick="${k==='more'?'toggleMoreMenu()':"go('"+k+"')"}">${k==='more'?'⋯':ic(i)}${t}</button>`).join('');
   go('home');refreshBadges();
 }
-const TITLES={home:'سیمرغ',cafe:'کافه و خوراکی',library:'بخش کتاب',events:'رویدادها',forum:'تالار گفت‌وگو',art:'فروشگاه سیمرغ',cart:'سبد خرید',account:'حساب کاربری',notifs:'اعلان‌ها',mine:'درخواست‌های من',admin:'پنل مدیریت'};
+const TITLES={contact:'ارتباط با مدیران',home:'سیمرغ',cafe:'کافه و خوراکی',library:'بخش کتاب',events:'رویدادها',forum:'تالار گفت‌وگو',art:'فروشگاه سیمرغ',cart:'سبد خرید',account:'حساب کاربری',notifs:'اعلان‌ها',mine:'درخواست‌های من',admin:'پنل مدیریت'};
 async function go(p,arg,force=false){
   if(!U&&['cart','mine','notifs','admin'].includes(p)){go('account');return;}
   if(helpOpen)closeM();
@@ -443,7 +444,7 @@ async function go(p,arg,force=false){
 }
 function toggleMoreMenu(){
  const old=$('moreMenu');if(old){old.remove();return;}
- const items=[['events','رویدادها'],['forum','تالار گفت‌وگو'],['art','فروشگاه سیمرغ'],['account','حساب کاربری']];
+ const items=[['events','رویدادها'],['forum','تالار گفت‌وگو'],['art','فروشگاه سیمرغ'],['contact','ارتباط با مدیران'],['account','حساب کاربری']];
  if(U)items.push(['mine','درخواست‌های من'],['notifs','اعلان‌ها']);
  if(U?.role==='admin')items.push(['admin','پنل مدیریت']);
  const box=document.createElement('div');box.id='moreMenu';box.className='more-menu';
@@ -693,7 +694,8 @@ async forum(loadMore=false){
   const intro=forumPage===0?(canCreate?'<button class="btn" onclick="newForumTopic()">+ ایجاد تاپیک جدید</button>':!U?'<div class="card"><p>برای ایجاد تاپیک یا ثبت دیدگاه وارد حساب شوید.</p><button class="btn o" onclick="requireLogin()">ورود یا ثبت‌نام</button></div>':'<p class="sub">برای ایجاد تاپیک باید مجوز مدیر تالار را داشته باشید.</p>'):'';
   $('main').innerHTML=(loadMore?$('main').innerHTML.replace($('forumMore')?.outerHTML||'',''):intro)+cards+(topics&&topics.length===20?'<button id="forumMore" class="btn o" onclick="forum(true)">نمایش تاپیک‌های بیشتر</button>':'');
 },
-async admin(){
+async contact(){await renderContactPage();},
+ async admin(){
   if(!requireLogin())return;
   const P=U.permissions||[],can=k=>U.is_super_admin||P.includes(k);
   const groups=[
@@ -704,6 +706,7 @@ async admin(){
     {id:'events',title:'مدیریت رویدادها',desc:'رویدادها و ثبت‌نام شرکت‌کنندگان',icon:'📅',items:[['events','رویدادها و ثبت‌نام‌ها',can('events.manage')]]},
     {id:'forum',title:'مدیریت تالار',desc:'امتیاز و خدمات تالار گفت‌وگو',icon:'💬',items:[]},
      {id:'users',title:'مدیریت کاربران',desc:'سطح کاربری، نقش مدیریتی و تعیین دسترسی‌ها',icon:'👥',items:[['access','کاربران، سطوح و دسترسی‌ها',!!U.is_super_admin]]},
+     {id:'contact',title:'ارتباط با مدیران',desc:'صندوق پرونده‌ها و تعیین مسئول ارجاع',icon:'📨',items:[['contactInbox','صندوق درخواست‌ها',U.role==='admin'],['contactRouting','تعیین مسئول ارجاع',!!U.is_super_admin]]},
     
   ].map(g=>{
     const mk={library:'library',loans:'library',forum:'forum',events:'events',cafe:'cafe',store:'art'}[g.id],
@@ -720,7 +723,9 @@ async admin(){
   if(!admTab||!currentItem){$('main').innerHTML='<button class="admin-back" onclick="admGroup=\'\';admTab=\'\';go(\'admin\')">← بازگشت به پنل مدیریت</button><h2 class="admin-heading">'+currentGroup.icon+' '+currentGroup.title+'</h2><p class="sub admin-intro">یکی از بخش‌های زیر را انتخاب کنید.</p><div class="admin-subsections">'+currentGroup.items.map(([k,t])=>'<button class="admin-sub-card" onclick="admTab=\''+k+'\';go(\'admin\')"><strong>'+t+'</strong><span>ورود به بخش ←</span></button>').join('')+'</div>';return;}
   const head='<div class="admin-section-head"><button class="admin-back" onclick="admTab=\'\';go(\'admin\')">← بازگشت به '+currentGroup.title+'</button><strong>'+currentItem[1]+'</strong><button class="admin-back" onclick="admGroup=\'\';admTab=\'\';go(\'admin\')">همه بخش‌ها</button></div>';
   let body='';
-  if(admTab==='moduleLoyalty'){body=await renderModuleLoyaltyAdmin(moduleKeyForAdminGroup(admGroup));}
+  if(admTab==='contactInbox'){body=await renderContactInbox();}
+    else if(admTab==='contactRouting'){body=await renderContactRouting();}
+    else if(admTab==='moduleLoyalty'){body=await renderModuleLoyaltyAdmin(moduleKeyForAdminGroup(admGroup));}
    else if(admTab==='guides'){const guideKey=({library:'library',loans:'loans',forum:'forum',events:'events',cafe:'cafe',store:'store',users:'account'})[admGroup];body=await renderSectionGuideAdmin(guideKey);}
    else if(admTab==='adminGuides'){body=await renderSectionGuideAdmin('admin');}
    else if(admTab==='purchase'){const{d=[]}=await api('/admin/purchase-requests');cache.adminPurchaseRequests=d;
@@ -1078,6 +1083,91 @@ async function reviewModulePointActivity(id,k,approve){const note=approve?null:(
 
 async function reviewModuleRewardRequest(id,k,approve){const note=approve?null:(prompt('دلیل رد درخواست خدمت')||null);const {error}=await sb.rpc('review_module_loyalty_redemption',{p_redemption_id:id,p_approve:approve,p_module_key:k,p_admin_note:note});if(error)return toast(error.message);toast('نتیجه درخواست خدمت ثبت شد');go('admin')}
 async function deliverModuleRewardRequest(id,k){const {error}=await sb.rpc('deliver_module_loyalty_redemption',{p_redemption_id:id,p_module_key:k});if(error)return toast(error.message);toast('تحویل خدمت ثبت شد');go('admin')}
+
+
+/* ---------- ارتباط با مدیران ---------- */
+const CONTACT_TOPICS={suggestion:'پیشنهاد',criticism:'انتقاد',complaint:'شکایت',support:'پشتیبانی',collaboration:'درخواست همکاری',membership:'عضویت',management:'ارتباط با مدیریت',other:'سایر موارد'};
+const CONTACT_SECTIONS={general:'عمومی',library:'کتابخانه',forum:'تالار',events:'رویدادها',cafe:'کافه',store:'فروشگاه',users:'حساب کاربری و عضویت',media:'رسانه'};
+const CONTACT_STATUSES={new:'جدید',in_progress:'در حال بررسی',awaiting_user:'منتظر پاسخ کاربر',answered:'پاسخ داده‌شده',closed:'بسته‌شده'};
+const contactBadge=s=>badge(CONTACT_STATUSES[s]||s,s==='closed'?'ok':'');
+async function renderContactPage(){
+ const {data:rows}=U?await sb.from('contact_requests').select('id,tracking_code,title,topic_key,section_key,status,updated_at').eq('user_id',U.id).order('updated_at',{ascending:false}).limit(50):{data:[]};
+ const faqs=[['چطور درخواست ثبت کنم؟','پس از ورود به حساب، موضوع و بخش مرتبط را انتخاب و پیام خود را ثبت کنید.'],['چطور پاسخ مدیر را ببینم؟','از گفت‌وگوهای من وارد پرونده شوید؛ پاسخ‌ها و وضعیت همان‌جا نمایش داده می‌شود.'],['چه کسی درخواست را می‌بیند؟','فقط مدیر مسئول و مدیر ارشد به پرونده دسترسی دارند. شکایت از مدیران به مدیر ارشد ارجاع می‌شود.'],['امکان پیوست تصویر وجود دارد؟','بله؛ یک تصویر JPG، PNG یا WEBP تا ۵ مگابایت قابل ارسال است.']];
+ $('main').innerHTML='<h2 class="admin-heading">ارتباط با مدیران</h2><p class="sub">درخواست‌ها خصوصی هستند و بر اساس موضوع و بخش، به مدیر مسئول ارجاع می‌شوند.</p><button class="menu" onclick="openContactForm()">✉️ <span>ارسال درخواست جدید</span>‹</button><div class="sec">حوزه‌های ارتباطی</div><div class="card"><p>کتابخانه، تالار، رویدادها، کافه، فروشگاه، حساب کاربری، رسانه و مدیریت ارشد</p><p>مسئول رسیدگی هر درخواست را مدیر ارشد تعیین می‌کند. در صورت نبود مسئول مشخص، پرونده در صف بررسی مدیر ارشد قرار می‌گیرد.</p></div><div class="sec">سؤالات متداول</div>'+faqs.map(x=>'<details class="card"><summary style="font-weight:800;cursor:pointer">'+x[0]+'</summary><p style="margin-top:8px">'+x[1]+'</p></details>').join('')+'<div class="sec">گفت‌وگوهای من</div>'+(!U?'<div class="card"><p>برای ارسال پیام و پیگیری پرونده‌ها وارد حساب شوید.</p><button class="btn" onclick="requireLogin()">ورود یا ثبت‌نام</button></div>':((rows||[]).map(x=>'<button class="card" style="width:100%;text-align:right" onclick="openContactThread(\''+x.id+'\',false)"><div class="row"><b>'+esc(x.title)+'</b>'+contactBadge(x.status)+'</div><p>کد پیگیری: '+esc(x.tracking_code)+'</p><p>'+esc(CONTACT_TOPICS[x.topic_key])+' · '+esc(CONTACT_SECTIONS[x.section_key])+' · '+when(x.updated_at)+'</p></button>').join('')||'<div class="empty">هنوز پرونده‌ای ثبت نکرده‌اید.</div>'));
+}
+function openContactForm(){
+ if(!requireLogin())return;
+ openM('<h2 class="admin-heading">ثبت درخواست جدید</h2><label>موضوع</label><select id="ctTopic">'+Object.entries(CONTACT_TOPICS).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select><label>بخش مرتبط</label><select id="ctSection">'+Object.entries(CONTACT_SECTIONS).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select><label>عنوان</label><input id="ctTitle" maxlength="160"><label>متن پیام</label><textarea id="ctBody" rows="5" maxlength="6000"></textarea><label>تصویر پیوست (اختیاری، حداکثر ۵ مگابایت)</label><input id="ctFile" type="file" accept="image/jpeg,image/png,image/webp"><button class="btn" onclick="submitContactRequest()">ثبت درخواست</button><button class="btn o" onclick="closeM()">انصراف</button>');
+}
+async function uploadContactFile(id,file){
+ if(!file)return [];
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw new Error('فرمت یا حجم تصویر مجاز نیست؛ حداکثر ۵ مگابایت');
+ const path=id+'/'+U.id+'/'+Date.now()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-70);
+ const {error}=await sb.storage.from('contact-request-images').upload(path,file,{upsert:false,contentType:file.type});
+ if(error)throw error;return [path];
+}
+async function submitContactRequest(){
+ if(!requireLogin())return;
+ const title=$('ctTitle').value.trim(),body=$('ctBody').value.trim(),topic_key=$('ctTopic').value,section_key=$('ctSection').value,file=$('ctFile').files?.[0];
+ if(title.length<3||!body)return toast('عنوان و متن درخواست را کامل کنید');
+ const id=crypto.randomUUID(),{data:r,error}=await sb.from('contact_requests').insert({id,user_id:U.id,title,topic_key,section_key}).select('tracking_code').single();
+ if(error)return toast(error.message||'ثبت درخواست ناموفق بود');
+ let paths=[];
+ try{paths=await uploadContactFile(id,file);const {error:e}=await sb.from('contact_messages').insert({request_id:id,author_id:U.id,body,attachment_paths:paths});if(e)throw e;}
+ catch(e){await sb.from('contact_requests').delete().eq('id',id);if(paths.length)await sb.storage.from('contact-request-images').remove(paths);return toast(e.message||'ثبت پیام ناموفق بود');}
+ closeM();toast('درخواست ثبت شد · کد پیگیری '+r.tracking_code);go('contact');
+}
+async function contactImages(paths){
+ const urls=await Promise.all((paths||[]).map(async p=>{const {data,error}=await sb.storage.from('contact-request-images').createSignedUrl(p,3600);return error?'':data?.signedUrl||'';}));
+ return urls.filter(Boolean).map(u=>'<img src="'+esc(u)+'" style="max-width:100%;max-height:230px;object-fit:contain;border-radius:10px;margin-top:8px" onclick="openStoreImage(\''+esc(u)+'\')">').join('');
+}
+async function openContactThread(id,adminMode){
+ const {data:r,error}=await sb.from('contact_requests').select('*').eq('id',id).single();
+ if(error||!r)return toast('پرونده در دسترس نیست یا مجوز مشاهده ندارید');
+ const {data:msgs,error:me}=await sb.from('contact_messages').select('*').eq('request_id',id).order('created_at');
+ if(me)return toast('دریافت پیام‌ها ناموفق بود');
+ let body='';
+ for(const m of msgs||[]){body+='<div class="card"><div class="row"><b>'+(m.is_internal?'یادداشت داخلی':m.author_id===r.user_id?'پیام کاربر':'پاسخ مدیر')+'</b><small>'+when(m.created_at)+'</small></div><p style="white-space:pre-wrap">'+esc(m.body)+'</p>'+await contactImages(m.attachment_paths)+'</div>';}
+ let h='<div class="row"><h2 class="admin-heading">'+esc(r.tracking_code)+'</h2>'+contactBadge(r.status)+'</div><p class="sub">'+esc(r.title)+' · '+esc(CONTACT_TOPICS[r.topic_key])+' · '+esc(CONTACT_SECTIONS[r.section_key])+'</p>'+body;
+ if(r.status!=='closed')h+='<label>پیام جدید</label><textarea id="ctReply" rows="4" maxlength="6000"></textarea><label>پیوست تصویر</label><input id="ctReplyFile" type="file" accept="image/jpeg,image/png,image/webp">'+(adminMode?'<label><input type="checkbox" id="ctInternal"> یادداشت داخلی، فقط برای مدیران</label>':'')+'<button class="btn" onclick="sendContactReply(\''+id+'\','+!!adminMode+')">ارسال پیام</button>';
+ if(adminMode)h+='<label>وضعیت پرونده</label><select id="ctStatus">'+Object.entries(CONTACT_STATUSES).map(([k,v])=>'<option value="'+k+'" '+(r.status===k?'selected':'')+'>'+v+'</option>').join('')+'</select><button class="btn o" onclick="saveContactStatus(\''+id+'\')">ذخیره وضعیت</button>';
+ h+='<button class="btn o" onclick="closeM();go(\''+(adminMode?'admin':'contact')+'\')">بازگشت</button>';openM(h);
+}
+async function sendContactReply(id,adminMode){
+ const body=$('ctReply')?.value.trim(),file=$('ctReplyFile')?.files?.[0],is_internal=!!(adminMode&&$('ctInternal')?.checked);
+ if(!body)return toast('متن پیام را وارد کنید');
+ let paths=[];try{paths=await uploadContactFile(id,file);const {error}=await sb.from('contact_messages').insert({request_id:id,author_id:U.id,body,is_internal,attachment_paths:paths});if(error)throw error;}
+ catch(e){if(paths.length)await sb.storage.from('contact-request-images').remove(paths);return toast(e.message||'ارسال پیام ناموفق بود');}
+ toast(is_internal?'یادداشت داخلی ثبت شد':'پیام ارسال شد');openContactThread(id,adminMode);
+}
+async function saveContactStatus(id){
+ const {error}=await sb.from('contact_requests').update({status:$('ctStatus').value}).eq('id',id);
+ if(error)return toast(error.message);toast('وضعیت به‌روزرسانی شد');openContactThread(id,true);
+}
+async function renderContactInbox(){
+ const {data,error}=await sb.from('contact_requests').select('*').order('updated_at',{ascending:false}).limit(200);
+ if(error)return '<div class="empty">دریافت پرونده‌ها ناموفق بود: '+esc(error.message)+'</div>';
+ const ids=[...new Set((data||[]).map(x=>x.user_id))],p=ids.length?await sb.from('profiles').select('id,display_name,phone').in('id',ids):{data:[]},map=new Map((p.data||[]).map(x=>[x.id,x]));
+ return '<p class="sub">فهرست پرونده‌های قابل مشاهده برای حساب شما</p>'+((data||[]).map(x=>{const u=map.get(x.user_id)||{};return '<button class="card" style="width:100%;text-align:right" onclick="openContactThread(\''+x.id+'\',true)"><div class="row"><b>'+esc(x.title)+'</b>'+contactBadge(x.status)+'</div><p>'+esc(x.tracking_code)+' · '+esc(u.display_name||'عضو')+' · '+esc(u.phone||'')+'</p><p>'+esc(CONTACT_TOPICS[x.topic_key])+' / '+esc(CONTACT_SECTIONS[x.section_key])+' · '+when(x.updated_at)+'</p></button>';}).join('')||'<div class="empty">پرونده‌ای برای رسیدگی نیست.</div>');
+}
+async function renderContactRouting(){
+ if(!U?.is_super_admin)return '<div class="empty">فقط مدیر ارشد می‌تواند مسیر ارجاع را تغییر دهد.</div>';
+ const [routes,profiles,roles]=await Promise.all([sb.from('contact_routing').select('*').order('section_key').order('topic_key'),sb.from('profiles').select('id,display_name,phone').order('display_name').limit(1000),sb.from('user_roles').select('user_id,role')]);
+ if(routes.error||profiles.error||roles.error)return '<div class="empty">دریافت تنظیمات یا مدیران ناموفق بود.</div>';
+ const ids=new Set((roles.data||[]).filter(x=>['admin','super_admin'].includes(x.role)).map(x=>x.user_id)),managers=(profiles.data||[]).filter(x=>ids.has(x.id));cache.contactManagers=managers;
+ const managerName=id=>managers.find(x=>x.id===id)?.display_name||'مدیر نامشخص';
+ return '<div class="card"><h3>تعیین مسئول رسیدگی</h3><label>موضوع درخواست</label><select id="routeTopic">'+Object.entries(CONTACT_TOPICS).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select><label>بخش</label><select id="routeSection">'+Object.entries(CONTACT_SECTIONS).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select><label>مدیر مسئول</label><select id="routeManager">'+managers.map(x=>'<option value="'+x.id+'">'+esc(x.display_name||x.phone||x.id)+'</option>').join('')+'</select><button class="btn" onclick="saveContactRoute()">ذخیره مسیر</button><p class="sub">اگر مسیر اختصاصی تعریف نشود، مسیر عمومی همان موضوع استفاده می‌شود. در غیر این صورت پرونده در صف مدیر ارشد می‌ماند.</p></div><div class="sec">مسیرهای تعریف‌شده</div>'+((routes.data||[]).map(x=>'<div class="card"><div class="row"><b>'+esc(CONTACT_TOPICS[x.topic_key])+' · '+esc(CONTACT_SECTIONS[x.section_key])+'</b><button class="btn r s" onclick="deleteContactRoute(\''+x.id+'\')">حذف</button></div><p>مدیر مسئول: '+esc(managerName(x.manager_id))+'</p><button class="btn o s" onclick="editContactRoute(\''+x.topic_key+'\',\''+x.section_key+'\',\''+x.manager_id+'\')">ویرایش</button></div>').join('')||'<div class="empty">هنوز مسیری تعریف نشده است.</div>');
+}
+function editContactRoute(t,s,m){$('routeTopic').value=t;$('routeSection').value=s;$('routeManager').value=m;$('routeTopic').scrollIntoView({behavior:'smooth',block:'center'});}
+async function saveContactRoute(){
+ if(!U?.is_super_admin)return toast('فقط مدیر ارشد مجاز است');
+ const {error}=await sb.from('contact_routing').upsert({topic_key:$('routeTopic').value,section_key:$('routeSection').value,manager_id:$('routeManager').value,updated_by:U.id},{onConflict:'topic_key,section_key'});
+ if(error)return toast(error.message);toast('مسیر ارجاع ذخیره شد');go('admin');
+}
+async function deleteContactRoute(id){
+ if(!U?.is_super_admin||!confirm('این مسیر حذف شود؟'))return;
+ const {error}=await sb.from('contact_routing').delete().eq('id',id);if(error)return toast(error.message);toast('مسیر حذف شد');go('admin');
+}
 
 /* ---------- راهنمای بخش‌ها ---------- */
 const GUIDE_TITLES={home:'خانه',cafe:'کافه',library:'کتابخانه',loans:'درخواست‌ها و امانت',events:'رویدادها',forum:'تالار گفت‌وگو',store:'فروشگاه',cart:'سبد خرید',account:'حساب کاربری',mine:'درخواست‌های من',notifs:'اعلان‌ها',admin:'پنل مدیریت'};
