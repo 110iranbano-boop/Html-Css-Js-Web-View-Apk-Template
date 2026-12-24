@@ -103,7 +103,7 @@ begin
   if not v_is_super and not exists(
     select 1 from public.admin_permissions
     where user_id=auth.uid() and permission_key=v_permission
-      and (can_view or can_update)
+      and can_update
   ) then
     raise exception 'برای مدیریت امتیازهای این بخش مجوز ندارید';
   end if;
