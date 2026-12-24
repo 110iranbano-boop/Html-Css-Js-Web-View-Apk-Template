@@ -15,7 +15,7 @@ body{background-color:var(--bg);background-image:linear-gradient(180deg,rgba(247
 button,input,textarea,select{font:inherit;color:inherit}
 .hidden{display:none!important}
 .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;background:rgba(11,36,38,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.top h1{flex:1;font-size:18px;color:var(--gold2)}
+.top h1{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:18px;color:var(--gold2)}
 body[data-pg=home]{background-image:linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.82)),none}
 .ic{width:100%;height:100%;display:block}
 .ib{position:relative;padding:9px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--s1);font-size:18px;cursor:pointer}
@@ -1083,7 +1083,7 @@ async function deliverModuleRewardRequest(id,k){const {error}=await sb.rpc('deli
 const GUIDE_TITLES={home:'خانه',cafe:'کافه',library:'کتابخانه',loans:'درخواست‌ها و امانت',events:'رویدادها',forum:'تالار گفت‌وگو',store:'فروشگاه',cart:'سبد خرید',account:'حساب کاربری',mine:'درخواست‌های من',notifs:'اعلان‌ها',admin:'پنل مدیریت'};
 function guideContext(){
   if(page==='admin'){
-    const key=({library:'library',loans:'loans',forum:'forum',events:'events',cafe:'cafe',store:'store',users:'account'})[admGroup]||'admin';
+    const key=admTab==='adminGuides'?'admin':(({library:'library',loans:'loans',forum:'forum',events:'events',cafe:'cafe',store:'store',users:'account'})[admGroup]||'admin');
     return {section:key,audience:'admin'};
   }
   return {section:page==='art'?'store':page,audience:'user'};
@@ -1121,14 +1121,16 @@ function openSectionGuideForm(k){
 async function uploadSectionGuideImages(k,files){
   if(files.length>5)throw new Error('حداکثر ۵ تصویر برای هر راهنما مجاز است');
   const paths=[];
-  for(const file of files){
-    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw new Error('فقط تصویر JPG، PNG یا WEBP تا ۵ مگابایت مجاز است');
-    const clean=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-90)||'guide-image';
-    const path=k+'/'+U.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,9)+'-'+clean;
-    const {error}=await sb.storage.from('section-guide-images').upload(path,file,{upsert:false,contentType:file.type});
-    if(error)throw error;paths.push(path);
-  }
-  return paths;
+  try{
+    for(const file of files){
+      if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw new Error('فقط تصویر JPG، PNG یا WEBP تا ۵ مگابایت مجاز است');
+      const clean=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-90)||'guide-image';
+      const path=k+'/'+U.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,9)+'-'+clean;
+      const {error}=await sb.storage.from('section-guide-images').upload(path,file,{upsert:false,contentType:file.type});
+      if(error)throw error;paths.push(path);
+    }
+    return paths;
+  }catch(error){if(paths.length)await sb.storage.from('section-guide-images').remove(paths);throw error;}
 }
 async function createSectionGuide(k){
   if(!requireLogin())return;
