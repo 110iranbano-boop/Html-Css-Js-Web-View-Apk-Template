@@ -117,7 +117,7 @@ create or replace function public.touch_contact_request_from_message()
 returns trigger language plpgsql security definer set search_path=public as $$
 begin
   update public.contact_requests set last_message_at=now(),updated_at=now(),
-    status=case when new.is_internal then status when new.author_id=user_id then 'in_progress' else 'answered' end
+    status=case when new.is_internal then status when new.author_id=user_id then case when exists(select 1 from public.contact_messages m where m.request_id=new.request_id and m.id<>new.id) then 'in_progress' else status end else 'answered' end
   where id=new.request_id;
   return new;
 end;
@@ -206,3 +206,51 @@ using(bucket_id='contact-request-images'
 grant execute on function public.is_contact_super_admin() to authenticated;
 grant execute on function public.can_access_contact_request(uuid) to authenticated;
 grant execute on function public.can_manage_contact_request(uuid) to authenticated;
+
+-- Dedicated in-app notifications for contact conversations.
+create table if not exists public.contact_notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  request_id uuid not null references public.contact_requests(id) on delete cascade,
+  title text not null,
+  body text,
+  is_read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists contact_notifications_user_idx on public.contact_notifications(user_id,is_read,created_at desc);
+alter table public.contact_notifications enable row level security;
+grant select,update on public.contact_notifications to authenticated;
+drop policy if exists contact_notifications_read_own on public.contact_notifications;
+create policy contact_notifications_read_own on public.contact_notifications for select to authenticated using(user_id=auth.uid());
+drop policy if exists contact_notifications_update_own on public.contact_notifications;
+create policy contact_notifications_update_own on public.contact_notifications for update to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
+
+create or replace function public.notify_contact_message()
+returns trigger language plpgsql security definer set search_path=public as $$
+declare target_user uuid; ticket text;
+begin
+  select user_id,tracking_code into target_user,ticket from public.contact_requests where id=new.request_id;
+  if target_user is not null and target_user<>new.author_id and not new.is_internal then
+    insert into public.contact_notifications(user_id,request_id,title,body)
+    values(target_user,new.request_id,'پاسخ جدید از مدیران','برای پرونده '||ticket||' پاسخ جدیدی ثبت شده است.');
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists contact_message_notify_member on public.contact_messages;
+create trigger contact_message_notify_member after insert on public.contact_messages
+for each row execute function public.notify_contact_message();
+
+create or replace function public.notify_contact_status()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  if old.status is distinct from new.status then
+    insert into public.contact_notifications(user_id,request_id,title,body)
+    values(new.user_id,new.id,'تغییر وضعیت درخواست','وضعیت پرونده '||new.tracking_code||' به «'||new.status||'» تغییر کرد.');
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists contact_request_status_notify_member on public.contact_requests;
+create trigger contact_request_status_notify_member after update on public.contact_requests
+for each row execute function public.notify_contact_status();
