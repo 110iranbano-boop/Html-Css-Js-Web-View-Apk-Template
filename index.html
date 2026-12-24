@@ -411,6 +411,7 @@ async function go(p,arg,force=false){
   try{
     if(typeof R[p]!=='function')throw new Error('صفحه نامعتبر است: '+p);
     await R[p]();
+    if(loyaltyModuleForPage(p))await renderModuleLoyaltyForPage(p);
   }catch(error){
     console.error('[Simorgh page load]',p,error);
     const message=error?.message||String(error);
@@ -679,16 +680,18 @@ async admin(){
     {id:'cafe',title:'مدیریت کافه',desc:'منو و دسته‌بندی‌های کافه',icon:'☕',items:[['menu','منوی کافه',can('cafe.manage')],['cafeCats','دسته‌بندی‌های کافه',can('cafe.manage')]]},
     {id:'store',title:'مدیریت فروشگاه',desc:'محصولات، دسته‌بندی‌ها و درخواست‌های خرید',icon:'🛍️',items:[['art','محصولات فروشگاه',can('store.manage')],['storeCats','دسته‌بندی‌های فروشگاه',can('store.manage')],['purchase','درخواست‌های خرید',can('store.manage')||can('library.manage')]]},
     {id:'events',title:'مدیریت رویدادها',desc:'رویدادها و ثبت‌نام شرکت‌کنندگان',icon:'📅',items:[['events','رویدادها و ثبت‌نام‌ها',can('events.manage')]]},
-    {id:'users',title:'مدیریت کاربران',desc:'سطح کاربری، نقش مدیریتی و تعیین دسترسی‌ها',icon:'👥',items:[['access','کاربران، سطوح و دسترسی‌ها',!!U.is_super_admin]]},
+    {id:'forum',title:'مدیریت تالار',desc:'امتیاز و خدمات تالار گفت‌وگو',icon:'💬',items:[]},
+     {id:'users',title:'مدیریت کاربران',desc:'سطح کاربری، نقش مدیریتی و تعیین دسترسی‌ها',icon:'👥',items:[['access','کاربران، سطوح و دسترسی‌ها',!!U.is_super_admin]]},
     {id:'loyalty',title:'امتیازها و جوایز',desc:'قوانین امتیازدهی، سطوح عضویت و جوایز',icon:'🏅',items:[['loyalty','امتیازها و جوایز',can('users.manage')||can('store.manage')]]}
-  ].map(g=>({...g,items:g.items.filter(x=>x[2]).map(x=>x.slice(0,2))})).filter(g=>g.items.length);
+  ].map(g=>{const mk={library:'library',loans:'library',forum:'forum',events:'events',cafe:'cafe',store:'art'}[g.id],pk={library:'library.manage',loans:'library.manage',forum:'forum.moderate',events:'events.manage',cafe:'cafe.manage',store:'store.manage'}[g.id];if(mk&&(U.is_super_admin||P.includes(pk)))g.items.push(['moduleLoyalty','امتیاز و خدمات',true]);return({...g,items:g.items.filter(x=>x[2]).map(x=>x.slice(0,2))});}).filter(g=>g.items.length);
   const currentGroup=groups.find(g=>g.id===admGroup),currentItem=currentGroup?.items.find(x=>x[0]===admTab);
   if(!admGroup){$('main').innerHTML='<h2 class="admin-heading">پنل مدیریت</h2><p class="sub admin-intro">برای ورود به هر بخش، دسته‌بندی مربوط را انتخاب کنید.</p><div class="admin-groups">'+groups.map(g=>'<button class="admin-group-card" onclick="admGroup=\''+g.id+'\';admTab=\'\';go(\'admin\')"><span class="admin-group-icon">'+g.icon+'</span><strong>'+g.title+'</strong><small>'+g.desc+'</small><b>'+fa(g.items.length)+' بخش مدیریتی ←</b></button>').join('')+'</div>';return;}
   if(!currentGroup){admGroup='';admTab='';return R.admin();}
   if(!admTab||!currentItem){$('main').innerHTML='<button class="admin-back" onclick="admGroup=\'\';admTab=\'\';go(\'admin\')">← بازگشت به پنل مدیریت</button><h2 class="admin-heading">'+currentGroup.icon+' '+currentGroup.title+'</h2><p class="sub admin-intro">یکی از بخش‌های زیر را انتخاب کنید.</p><div class="admin-subsections">'+currentGroup.items.map(([k,t])=>'<button class="admin-sub-card" onclick="admTab=\''+k+'\';go(\'admin\')"><strong>'+t+'</strong><span>ورود به بخش ←</span></button>').join('')+'</div>';return;}
   const head='<div class="admin-section-head"><button class="admin-back" onclick="admTab=\'\';go(\'admin\')">← بازگشت به '+currentGroup.title+'</button><strong>'+currentItem[1]+'</strong><button class="admin-back" onclick="admGroup=\'\';admTab=\'\';go(\'admin\')">همه بخش‌ها</button></div>';
   let body='';
-  if(admTab==='purchase'){const{d=[]}=await api('/admin/purchase-requests');cache.adminPurchaseRequests=d;
+  if(admTab==='moduleLoyalty'){body=await renderModuleLoyaltyAdmin(moduleKeyForAdminGroup(admGroup));}
+   else if(admTab==='purchase'){const{d=[]}=await api('/admin/purchase-requests');cache.adminPurchaseRequests=d;
     body='<label>نوع درخواست</label><select id="adminPurchaseType" onchange="filterAdminPurchaseRequests()"><option value="all">همه درخواست‌ها</option><option value="art">محصولات هنری</option><option value="book">کتاب‌ها</option></select><div id="adminPurchaseList">'+d.map(r=>`<div class="card"><div class="row"><h3>${esc(r.full_name)}</h3><a class="badge" href="tel:${esc(r.contact_phone)}">📞 ${esc(r.contact_phone)}</a></div>${r.items.map(i=>`<p>${esc(i.title)} × ${fa(i.qty)} — ${money(i.price)}${i.note?' ('+esc(i.note)+')':''}</p>`).join('')}${r.note?`<p>توضیح کاربر: ${esc(r.note)}</p>`:''}
     <select onchange="send('/admin/purchase-requests/${r.id}','PUT',{status:this.value}).then(x=>toast(x.ok?'وضعیت تغییر کرد':'خطا'))">${Object.entries(PST).map(([k,t])=>`<option value="${k}" ${k===r.status?'selected':''}>${t}</option>`).join('')}</select>
     <input placeholder="مبلغ نهایی (تومان)" inputmode="numeric" value="${r.final_price??''}" onchange="send('/admin/purchase-requests/${r.id}','PUT',{final_price:latin(this.value)}).then(x=>toast(x.ok?'ذخیره شد':'خطا'))" style="margin-top:6px">
@@ -1003,6 +1006,39 @@ async function reviewPointActivityRequest(id,approve){
  toast(approve?'فعالیت تأیید و امتیاز قابل‌خرج ثبت شد':'درخواست فعالیت رد شد');
  go('admin');
 }
+
+
+const LOYALTY_MODULES={library:'کتابخانه',forum:'تالار گفت‌وگو',events:'رویدادها',cafe:'کافه',art:'فروشگاه'};
+function loyaltyModuleForPage(p){return ({library:'library',forum:'forum',events:'events',cafe:'cafe',art:'art'})[p]||null}
+function moduleKeyForAdminGroup(g){return ({library:'library',loans:'library',forum:'forum',events:'events',cafe:'cafe',store:'art'})[g]||null}
+async function renderModuleLoyaltyForPage(p){
+ const k=loyaltyModuleForPage(p);if(!k)return;
+ const [a,r,h]=await Promise.all([sb.from('point_rules').select('id,title,points').eq('module_key',k).eq('is_active',true).order('title'),sb.from('rewards').select('id,title,description,points_cost,stock_quantity').eq('module_key',k).eq('is_active',true).order('points_cost'),U?sb.from('member_point_activity_requests').select('*').eq('user_id',U.id).eq('module_key',k).order('created_at',{ascending:false}).limit(10):Promise.resolve({data:[],error:null})]);
+ const box=document.createElement('section');box.className='card';box.innerHTML='<h2 class="admin-heading">امتیاز و خدمات '+esc(LOYALTY_MODULES[k])+'</h2>';
+ const make=(t,html)=>{const d=document.createElement('details');d.className='account-accordion card';d.innerHTML='<summary class="account-accordion-summary">'+t+'</summary><div class="account-accordion-content">'+html+'</div>';return d};
+ const aa=(a.data||[]).map(x=>'<div class="card"><h3>'+esc(x.title)+'</h3><b>+'+fa(x.points)+' امتیاز</b><textarea id="mod_note_'+x.id+'" rows="2" placeholder="توضیح انجام فعالیت"></textarea><button class="btn s" '+(!U?'disabled':'')+' onclick="requestModulePointActivity(\''+x.id+'\',\''+k+'\')">ثبت انجام فعالیت</button></div>').join('')||'<div class="empty">فعالیتی ثبت نشده است.</div>';
+ const rr=(r.data||[]).map(x=>'<div class="card"><h3>'+esc(x.title)+'</h3><p>'+esc(x.description||'')+'</p><b>'+fa(x.points_cost)+' امتیاز</b><button class="btn s" '+(!U||x.stock_quantity===0?'disabled':'')+' onclick="redeemReward(\''+x.id+'\')">دریافت خدمت</button></div>').join('')||'<div class="empty">خدمتی ثبت نشده است.</div>';
+ const st={pending:'در انتظار تأیید',approved:'تأیید شده',rejected:'رد شده'};
+ const hh=(h.data||[]).map(x=>'<div class="card">'+esc(x.activity_title)+' · '+badge(st[x.status]||x.status)+'<p>'+fa(x.points)+' امتیاز · '+when(x.created_at)+'</p></div>').join('')||'<div class="empty">درخواستی ثبت نشده است.</div>';
+ box.append(make('فعالیت‌های امتیازآور',aa),make('خدمات قابل دریافت',rr),make('درخواست‌های من',hh));$('main').appendChild(box);
+}
+async function requestModulePointActivity(id,k){if(!U)return requireLogin();const note=$('mod_note_'+id)?.value?.trim()||null;if(!confirm('درخواست انجام فعالیت برای مدیر همین بخش ثبت شود؟'))return;const {error}=await sb.rpc('submit_module_point_activity_request',{p_rule_id:String(id),p_module_key:k,p_member_note:note});if(error)return toast(error.message);toast('درخواست ثبت شد');go(page,undefined,true)}
+async function renderModuleLoyaltyAdmin(k){
+ const perm=({library:'library.manage',forum:'forum.moderate',events:'events.manage',cafe:'cafe.manage',art:'store.manage'})[k];if(!U?.is_super_admin&&!(U?.permissions||[]).includes(perm))return '<div class="empty">مجوز مدیریت ندارید.</div>';
+ const [a,r,h]=await Promise.all([sb.from('point_rules').select('*').eq('module_key',k).order('title'),sb.from('rewards').select('*').eq('module_key',k).order('points_cost'),sb.from('member_point_activity_requests').select('*').eq('module_key',k).order('created_at',{ascending:false})]);
+ let z='<h3 class="admin-heading">امتیاز و خدمات '+esc(LOYALTY_MODULES[k])+'</h3><details class="admin-user-group" open><summary class="admin-user-group-summary">فعالیت‌های امتیازآور</summary><div class="admin-user-group-content"><div class="card"><label>عنوان فعالیت</label><input id="mla_title"><label>امتیاز</label><input id="mla_points" type="number" value="10"><button class="btn" onclick="createModulePointRule(\''+k+'\')">ثبت فعالیت</button></div>';
+ z+=(a.data||[]).map(x=>'<div class="card"><input id="mla_t_'+x.id+'" value="'+esc(x.title)+'"><input id="mla_p_'+x.id+'" type="number" value="'+x.points+'"><label><input id="mla_a_'+x.id+'" type="checkbox" '+(x.is_active?'checked':'')+'> فعال</label><button class="btn s" onclick="saveModulePointRule(\''+x.id+'\',\''+k+'\')">ذخیره</button></div>').join('');
+ z+='</div></details><details class="admin-user-group"><summary class="admin-user-group-summary">خدمات قابل دریافت</summary><div class="admin-user-group-content"><div class="card"><label>عنوان خدمت</label><input id="mlr_title"><label>توضیحات</label><textarea id="mlr_desc"></textarea><label>هزینه امتیاز</label><input id="mlr_cost" type="number" value="50"><label>موجودی</label><input id="mlr_stock" type="number"><button class="btn" onclick="createModuleReward(\''+k+'\')">ثبت خدمت</button></div>';
+ z+=(r.data||[]).map(x=>'<div class="card"><input id="mlr_t_'+x.id+'" value="'+esc(x.title)+'"><input id="mlr_c_'+x.id+'" type="number" value="'+x.points_cost+'"><input id="mlr_s_'+x.id+'" type="number" value="'+(x.stock_quantity??'')+'"><label><input id="mlr_a_'+x.id+'" type="checkbox" '+(x.is_active?'checked':'')+'> فعال</label><button class="btn s" onclick="saveModuleReward(\''+x.id+'\',\''+k+'\')">ذخیره</button></div>').join('');
+ z+='</div></details><details class="admin-user-group"><summary class="admin-user-group-summary">درخواست فعالیت اعضا</summary><div class="admin-user-group-content">';
+ z+=(h.data||[]).map(x=>'<div class="card"><b>'+esc(x.activity_title)+'</b> · '+badge(x.status)+'<p>'+when(x.created_at)+'</p>'+(x.status==='pending'?'<button class="btn s" onclick="reviewModulePointActivity(\''+x.id+'\',\''+k+'\',true)">تأیید</button><button class="btn r s" onclick="reviewModulePointActivity(\''+x.id+'\',\''+k+'\',false)">رد</button>':'')+'</div>').join('');
+ return z+'</div></details>';
+}
+async function createModulePointRule(k){const title=$('mla_title').value.trim(),points=Number($('mla_points').value);if(!title||!Number.isInteger(points)||points<1)return toast('اطلاعات معتبر نیست');const {error}=await sb.from('point_rules').insert({title,points,is_active:true,requires_approval:true,module_key:k});if(error)return toast(error.message);toast('ثبت شد');go('admin')}
+async function saveModulePointRule(id,k){const title=$('mla_t_'+id).value.trim(),points=Number($('mla_p_'+id).value);if(!title||!Number.isInteger(points)||points<1)return toast('اطلاعات معتبر نیست');const {error}=await sb.from('point_rules').update({title,points,is_active:$('mla_a_'+id).checked}).eq('id',id).eq('module_key',k);if(error)return toast(error.message);go('admin')}
+async function createModuleReward(k){const title=$('mlr_title').value.trim(),points_cost=Number($('mlr_cost').value),v=$('mlr_stock').value.trim(),stock_quantity=v===''?null:Number(v);if(!title||!Number.isInteger(points_cost)||points_cost<1)return toast('اطلاعات معتبر نیست');const {error}=await sb.from('rewards').insert({title,description:$('mlr_desc').value.trim()||null,points_cost,stock_quantity,is_active:true,requires_approval:true,module_key:k});if(error)return toast(error.message);go('admin')}
+async function saveModuleReward(id,k){const title=$('mlr_t_'+id).value.trim(),points_cost=Number($('mlr_c_'+id).value),v=$('mlr_s_'+id).value.trim(),stock_quantity=v===''?null:Number(v);const {error}=await sb.from('rewards').update({title,points_cost,stock_quantity,is_active:$('mlr_a_'+id).checked}).eq('id',id).eq('module_key',k);if(error)return toast(error.message);go('admin')}
+async function reviewModulePointActivity(id,k,approve){const note=approve?null:(prompt('دلیل رد درخواست')||null);const {error}=await sb.rpc('review_module_point_activity_request',{p_request_id:id,p_approve:approve,p_module_key:k,p_admin_note:note});if(error)return toast(error.message);go('admin')}
 
 /* ---------- عملیات ---------- */
 
