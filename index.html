@@ -710,7 +710,7 @@ async contact(){await renderContactPage();},
     {id:'events',title:'مدیریت رویدادها',desc:'رویدادها و ثبت‌نام شرکت‌کنندگان',icon:'📅',items:[['events','رویدادها و ثبت‌نام‌ها',can('events.manage')]]},
     {id:'forum',title:'مدیریت تالار',desc:'امتیاز و خدمات تالار گفت‌وگو',icon:'💬',items:[]},
      {id:'users',title:'مدیریت کاربران',desc:'سطح کاربری، نقش مدیریتی و تعیین دسترسی‌ها',icon:'👥',items:[['access','کاربران، سطوح و دسترسی‌ها',!!U.is_super_admin]]},
-     {id:'contact',title:'ارتباط با مدیران',desc:'صندوق پرونده‌ها و تعیین مسئول ارجاع',icon:'📨',items:[['contactInbox','صندوق درخواست‌ها',U.role==='admin'],['contactRouting','تعیین مسئول ارجاع',!!U.is_super_admin]]},
+     {id:'contact',title:'ارتباط با مدیران',desc:'صندوق پرونده‌ها و تعیین مسئول ارجاع',icon:'📨',items:[['contactInbox','صندوق درخواست‌ها',U.is_super_admin||U.role==='admin'],['contactRouting','تعیین مسئول ارجاع',!!U.is_super_admin]]},
     
   ].map(g=>{
     const mk={library:'library',loans:'library',forum:'forum',events:'events',cafe:'cafe',store:'art'}[g.id],
