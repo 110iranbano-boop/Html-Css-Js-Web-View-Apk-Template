@@ -254,3 +254,10 @@ $$;
 drop trigger if exists contact_request_status_notify_member on public.contact_requests;
 create trigger contact_request_status_notify_member after update on public.contact_requests
 for each row execute function public.notify_contact_status();
+
+-- Messages are append-only; members cannot rewrite internal flags or message content.
+revoke update on public.contact_messages from authenticated;
+drop policy if exists contact_messages_update_own_attachment on public.contact_messages;
+-- Notifications expose only their read flag to the owning member.
+revoke update on public.contact_notifications from authenticated;
+grant update(is_read) on public.contact_notifications to authenticated;
