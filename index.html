@@ -253,6 +253,19 @@ body{transition:background-image .15s ease}
 .account-accordion-content{padding:0 12px 13px;border-top:1px solid #eee3d0}
 .account-accordion-content>.sec:first-child{margin-top:12px}
 .account-accordion-content>.card{box-shadow:none}
+.help-toggle{width:48px;min-width:48px;height:50px;padding:3px 2px;border:1.5px solid #d4ad65;border-radius:13px;background:linear-gradient(155deg,#fff1cb,#d8ad5e);color:#164b47;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;cursor:pointer;box-shadow:0 3px 10px #171d1730}
+.help-toggle .help-mark{font-size:25px;line-height:25px;font-weight:900}
+.help-toggle span:last-child{font-size:10px;font-weight:900;line-height:14px}
+.help-toggle:not(.active){animation:helpPulse 1.7s ease-in-out infinite}
+.help-toggle.active{background:linear-gradient(155deg,#145d57,#083e40);color:#fff0c9;border-color:#f0c77e;box-shadow:0 0 0 2px #d4ad6540,0 0 16px #d4ad6570}
+@keyframes helpPulse{0%,100%{filter:brightness(1);box-shadow:0 3px 10px #171d1730}50%{filter:brightness(1.12);box-shadow:0 0 0 4px #d4ad6530,0 0 17px #d4ad6570}}
+.guide-article{border:1px solid #d4b77e;border-radius:14px;background:#fffaf0;margin:10px 0;overflow:hidden}
+.guide-article summary{padding:13px;color:#174e49;font-weight:800;cursor:pointer}
+.guide-article-body{padding:0 13px 13px;color:#4f625b;font-size:13px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}
+.guide-images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 12px 12px}
+.guide-images img{width:100%;height:140px;object-fit:cover;border-radius:10px;border:1px solid #d4b77e;cursor:zoom-in}
+.guide-admin-card{background:#fffaf0;border:1px solid #d4b77e;border-radius:14px;padding:12px;margin:10px 0;color:#243b38}
+.guide-admin-card p{white-space:pre-wrap;line-height:1.8;font-size:12px}
 @media(max-width:380px){.membership-step{margin-inline-start:calc(var(--step-index)*4px);padding:7px}.membership-step-state{font-size:8px}.membership-progress-meta{font-size:10px}}
 
 </style>
@@ -263,6 +276,7 @@ body{transition:background-image .15s ease}
   <div class="top">
     <button class="ib" id="back" onclick="go('home')" aria-label="خانه">→</button>
     <h1 id="title"></h1>
+    <button class="help-toggle" id="helpButton" type="button" onclick="toggleHelp()" aria-label="باز کردن راهنمای این بخش" title="راهنمای این بخش"><span class="help-mark">؟</span><span>راهنما</span></button>
     <button class="user-pill" id="userCard" onclick="go(&quot;account&quot;)" aria-label="پروفایل"></button>
     <button class="ib" onclick="refreshCurrentPage()" aria-label="تازه‌سازی اطلاعات" title="تازه‌سازی">↻</button>
     <button class="ib" id="notifsButton" onclick="go('notifs')" aria-label="اعلان‌ها"><img class="ic" src="img/icons/bell.svg" alt=""><b id="nb" class="hidden"></b></button>
@@ -324,8 +338,16 @@ const GST={pending:'در انتظار بررسی',approved:'تأیید شد',rej
 const badge=(t,c='')=>`<span class="badge ${c}">${esc(t)}</span>`;
 const gb=s=>badge(GST[s]||s,s==='approved'?'ok':s==='rejected'?'no':'');
 function toast(m){const t=$('toast');t.textContent=m;t.classList.remove('hidden');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.add('hidden'),3000)}
-function openM(h){$('mbox').innerHTML=h;$('modal').classList.remove('hidden')}
-function closeM(){$('modal').classList.add('hidden')}
+function setHelpButton(open){
+  const b=$('helpButton');if(!b)return;
+  b.classList.toggle('active',!!open);
+  b.innerHTML=open?'<span class="help-mark">×</span><span>بستن</span>':'<span class="help-mark">؟</span><span>راهنما</span>';
+  b.setAttribute('aria-label',open?'بستن راهنما':'باز کردن راهنمای این بخش');
+  b.title=open?'بستن راهنما':'راهنمای این بخش';
+}
+let helpOpen=false;
+function openM(h){helpOpen=false;setHelpButton(false);$('mbox').innerHTML=h;$('modal').classList.remove('hidden')}
+function closeM(){$('modal').classList.add('hidden');helpOpen=false;setHelpButton(false)}
 async function api(p,o={}){
   const method=o.method||'GET',key=(U?.id||'guest')+'|'+p;
   if(!window.SimorghDB?.ready){
@@ -403,6 +425,7 @@ function boot(){
 const TITLES={home:'سیمرغ',cafe:'کافه و خوراکی',library:'بخش کتاب',events:'رویدادها',forum:'تالار گفت‌وگو',art:'فروشگاه سیمرغ',cart:'سبد خرید',account:'حساب کاربری',notifs:'اعلان‌ها',mine:'درخواست‌های من',admin:'پنل مدیریت'};
 async function go(p,arg,force=false){
   if(!U&&['cart','mine','notifs','admin'].includes(p)){go('account');return;}
+  if(helpOpen)closeM();
   page=p;document.body.dataset.pg=p;applyPageBackground(p);if(p==='library'&&arg)libTab=arg;
   if(force){clearApiCache();cache.hasMore={};delete cache.cafeProducts;delete cache.bookRows;delete cache.artRows;delete cache.eventRows;delete cache.forumPage;}
   $('title').textContent=TITLES[p];$('back').classList.toggle('hidden',p==='home');
@@ -682,7 +705,15 @@ async admin(){
     {id:'forum',title:'مدیریت تالار',desc:'امتیاز و خدمات تالار گفت‌وگو',icon:'💬',items:[]},
      {id:'users',title:'مدیریت کاربران',desc:'سطح کاربری، نقش مدیریتی و تعیین دسترسی‌ها',icon:'👥',items:[['access','کاربران، سطوح و دسترسی‌ها',!!U.is_super_admin]]},
     
-  ].map(g=>{const mk={library:'library',loans:'library',forum:'forum',events:'events',cafe:'cafe',store:'art'}[g.id],pk={library:'library.manage',loans:'library.manage',forum:'forum.moderate',events:'events.manage',cafe:'cafe.manage',store:'store.manage'}[g.id];if(mk&&(U.is_super_admin||P.includes(pk)))g.items.push(['moduleLoyalty','امتیاز و خدمات',true]);return({...g,items:g.items.filter(x=>x[2]).map(x=>x.slice(0,2))});}).filter(g=>g.items.length);
+  ].map(g=>{
+    const mk={library:'library',loans:'library',forum:'forum',events:'events',cafe:'cafe',store:'art'}[g.id],
+      pk={library:'library.manage',loans:'library.manage',forum:'forum.moderate',events:'events.manage',cafe:'cafe.manage',store:'store.manage'}[g.id],
+      guidePerm={library:'library.manage',loans:'library.manage',forum:'forum.moderate',events:'events.manage',cafe:'cafe.manage',store:'store.manage',users:'users.manage'}[g.id];
+    if(mk&&(U.is_super_admin||P.includes(pk)))g.items.push(['moduleLoyalty','امتیاز و خدمات',true]);
+    if(guidePerm&&(U.is_super_admin||P.includes(guidePerm)))g.items.push(['guides','مدیریت راهنماها',true]);
+    if(g.id==='users'&&U.is_super_admin)g.items.push(['adminGuides','راهنمای عمومی پنل مدیریت',true]);
+    return({...g,items:g.items.filter(x=>x[2]).map(x=>x.slice(0,2))});
+  }).filter(g=>g.items.length);
   const currentGroup=groups.find(g=>g.id===admGroup),currentItem=currentGroup?.items.find(x=>x[0]===admTab);
   if(!admGroup){$('main').innerHTML='<h2 class="admin-heading">پنل مدیریت</h2><p class="sub admin-intro">برای ورود به هر بخش، دسته‌بندی مربوط را انتخاب کنید.</p><div class="admin-groups">'+groups.map(g=>'<button class="admin-group-card" onclick="admGroup=\''+g.id+'\';admTab=\'\';go(\'admin\')"><span class="admin-group-icon">'+g.icon+'</span><strong>'+g.title+'</strong><small>'+g.desc+'</small><b>'+fa(g.items.length)+' بخش مدیریتی ←</b></button>').join('')+'</div>';return;}
   if(!currentGroup){admGroup='';admTab='';return R.admin();}
@@ -690,6 +721,8 @@ async admin(){
   const head='<div class="admin-section-head"><button class="admin-back" onclick="admTab=\'\';go(\'admin\')">← بازگشت به '+currentGroup.title+'</button><strong>'+currentItem[1]+'</strong><button class="admin-back" onclick="admGroup=\'\';admTab=\'\';go(\'admin\')">همه بخش‌ها</button></div>';
   let body='';
   if(admTab==='moduleLoyalty'){body=await renderModuleLoyaltyAdmin(moduleKeyForAdminGroup(admGroup));}
+   else if(admTab==='guides'){const guideKey=({library:'library',loans:'loans',forum:'forum',events:'events',cafe:'cafe',store:'store',users:'account'})[admGroup];body=await renderSectionGuideAdmin(guideKey);}
+   else if(admTab==='adminGuides'){body=await renderSectionGuideAdmin('admin');}
    else if(admTab==='purchase'){const{d=[]}=await api('/admin/purchase-requests');cache.adminPurchaseRequests=d;
     body='<label>نوع درخواست</label><select id="adminPurchaseType" onchange="filterAdminPurchaseRequests()"><option value="all">همه درخواست‌ها</option><option value="art">محصولات هنری</option><option value="book">کتاب‌ها</option></select><div id="adminPurchaseList">'+d.map(r=>`<div class="card"><div class="row"><h3>${esc(r.full_name)}</h3><a class="badge" href="tel:${esc(r.contact_phone)}">📞 ${esc(r.contact_phone)}</a></div>${r.items.map(i=>`<p>${esc(i.title)} × ${fa(i.qty)} — ${money(i.price)}${i.note?' ('+esc(i.note)+')':''}</p>`).join('')}${r.note?`<p>توضیح کاربر: ${esc(r.note)}</p>`:''}
     <select onchange="send('/admin/purchase-requests/${r.id}','PUT',{status:this.value}).then(x=>toast(x.ok?'وضعیت تغییر کرد':'خطا'))">${Object.entries(PST).map(([k,t])=>`<option value="${k}" ${k===r.status?'selected':''}>${t}</option>`).join('')}</select>
@@ -1045,6 +1078,99 @@ async function reviewModulePointActivity(id,k,approve){const note=approve?null:(
 
 async function reviewModuleRewardRequest(id,k,approve){const note=approve?null:(prompt('دلیل رد درخواست خدمت')||null);const {error}=await sb.rpc('review_module_loyalty_redemption',{p_redemption_id:id,p_approve:approve,p_module_key:k,p_admin_note:note});if(error)return toast(error.message);toast('نتیجه درخواست خدمت ثبت شد');go('admin')}
 async function deliverModuleRewardRequest(id,k){const {error}=await sb.rpc('deliver_module_loyalty_redemption',{p_redemption_id:id,p_module_key:k});if(error)return toast(error.message);toast('تحویل خدمت ثبت شد');go('admin')}
+
+/* ---------- راهنمای بخش‌ها ---------- */
+const GUIDE_TITLES={home:'خانه',cafe:'کافه',library:'کتابخانه',loans:'درخواست‌ها و امانت',events:'رویدادها',forum:'تالار گفت‌وگو',store:'فروشگاه',cart:'سبد خرید',account:'حساب کاربری',mine:'درخواست‌های من',notifs:'اعلان‌ها',admin:'پنل مدیریت'};
+function guideContext(){
+  if(page==='admin'){
+    const key=({library:'library',loans:'loans',forum:'forum',events:'events',cafe:'cafe',store:'store',users:'account'})[admGroup]||'admin';
+    return {section:key,audience:'admin'};
+  }
+  return {section:page==='art'?'store':page,audience:'user'};
+}
+async function toggleHelp(){
+  if(helpOpen){closeM();return;}
+  const ctx=guideContext();helpOpen=true;setHelpButton(true);
+  $('mbox').innerHTML='<div class="row"><h2 style="color:var(--gold2)">راهنمای '+esc(GUIDE_TITLES[ctx.section]||'این بخش')+'</h2><button class="admin-back" type="button" onclick="closeM()">بستن ×</button></div><div id="guideContent" class="empty">در حال دریافت راهنما…</div>';
+  $('modal').classList.remove('hidden');
+  await loadSectionGuide(ctx);
+}
+async function loadSectionGuide(ctx){
+  const box=$('guideContent');if(!box)return;
+  const {data,error}=await sb.from('section_guides').select('id,title,body,image_paths,sort_order,created_at').eq('section_key',ctx.section).eq('audience',ctx.audience).eq('is_published',true).order('sort_order').order('created_at');
+  if(!helpOpen||!$('guideContent'))return;
+  if(error){box.innerHTML='<p>دریافت راهنما ممکن نشد. لطفاً بعداً دوباره تلاش کنید.</p>';console.error('[Section guide]',error);return;}
+  if(!data?.length){box.innerHTML='<p>برای این بخش هنوز راهنمایی منتشر نشده است.</p>';return;}
+  box.innerHTML=data.map((x,i)=>{
+    const imgs=(x.image_paths||[]).map(path=>{const url=sb.storage.from('section-guide-images').getPublicUrl(path).data.publicUrl;return '<img src="'+esc(url)+'" alt="تصویر راهنما" loading="lazy" onclick="openStoreImage(\''+esc(url)+'\')">';}).join('');
+    return '<details class="guide-article" '+(i===0?'open':'')+'><summary>'+esc(x.title)+'</summary><div class="guide-article-body">'+esc(x.body||'')+'</div>'+(imgs?'<div class="guide-images">'+imgs+'</div>':'')+'</details>';
+  }).join('');
+}
+async function renderSectionGuideAdmin(k){
+  if(!k)return '<div class="empty">بخش راهنما مشخص نیست.</div>';
+  const {data,error}=await sb.from('section_guides').select('*').eq('section_key',k).order('audience').order('sort_order').order('created_at');
+  if(error)return '<div class="empty">دریافت راهنماها ناموفق بود: '+esc(error.message)+'</div>';
+  cache.sectionGuideAdminRows=data||[];
+  const labels={user:'راهنمای کاربران',admin:'راهنمای مدیران'};
+  return '<div class="row"><h3 class="admin-heading">مدیریت راهنمای '+esc(GUIDE_TITLES[k]||k)+'</h3><button class="btn s" onclick="openSectionGuideForm(\''+k+'\')">افزودن راهنما +</button></div><p class="sub">مطالب منتشرشده برای مخاطب مربوط نمایش داده می‌شوند. تصاویر JPG، PNG و WEBP تا ۵ مگابایت قابل بارگذاری‌اند.</p>'+
+    (data||[]).map(x=>'<div class="guide-admin-card"><div class="row"><b>'+esc(x.title)+'</b>'+badge(x.is_published?'منتشرشده':'پیش‌نویس',x.is_published?'ok':'')+'</div><small>'+labels[x.audience]+' · ترتیب '+fa(x.sort_order||0)+'</small><p>'+esc((x.body||'').slice(0,180))+'</p><div class="row" style="flex-wrap:wrap"><button class="btn o s" onclick="editSectionGuide(\''+x.id+'\',\''+k+'\')">ویرایش</button><button class="btn o s" onclick="toggleSectionGuidePublish(\''+x.id+'\',\''+k+'\','+(!x.is_published)+')">'+(x.is_published?'پیش‌نویس کردن':'انتشار')+'</button><button class="btn r s" onclick="deleteSectionGuide(\''+x.id+'\',\''+k+'\')">حذف</button></div></div>').join('')||'<div class="empty">هنوز راهنمایی ثبت نشده است.</div>';
+}
+function openSectionGuideForm(k){
+  openM('<h3>افزودن راهنما</h3><label>مخاطب</label><select id="sg_audience"><option value="user">کاربران</option><option value="admin">مدیران</option></select><label>عنوان</label><input id="sg_title" maxlength="160" placeholder="عنوان راهنما"><label>توضیحات</label><textarea id="sg_body" rows="7" placeholder="متن راهنما را بنویسید"></textarea><label>تصاویر راهنما (حداکثر ۵ تصویر)</label><input id="sg_files" type="file" accept="image/jpeg,image/png,image/webp" multiple><label>ترتیب نمایش</label><input id="sg_sort" type="number" value="0"><button class="btn" onclick="createSectionGuide(\''+k+'\')">ذخیره راهنما</button><button class="btn o" onclick="closeM()">انصراف</button>');
+}
+async function uploadSectionGuideImages(k,files){
+  if(files.length>5)throw new Error('حداکثر ۵ تصویر برای هر راهنما مجاز است');
+  const paths=[];
+  for(const file of files){
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw new Error('فقط تصویر JPG، PNG یا WEBP تا ۵ مگابایت مجاز است');
+    const clean=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-90)||'guide-image';
+    const path=k+'/'+U.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,9)+'-'+clean;
+    const {error}=await sb.storage.from('section-guide-images').upload(path,file,{upsert:false,contentType:file.type});
+    if(error)throw error;paths.push(path);
+  }
+  return paths;
+}
+async function createSectionGuide(k){
+  if(!requireLogin())return;
+  const title=$('sg_title').value.trim(),body=$('sg_body').value.trim(),files=[...($('sg_files').files||[])],sort_order=Number($('sg_sort').value)||0;
+  if(!title||!body)return toast('عنوان و متن راهنما الزامی است');
+  let paths=[];
+  try{paths=await uploadSectionGuideImages(k,files);const {error}=await sb.from('section_guides').insert({section_key:k,audience:$('sg_audience').value,title,body,image_paths:paths,sort_order,is_published:false,created_by:U.id,updated_by:U.id});if(error)throw error;}
+  catch(error){if(paths.length)await sb.storage.from('section-guide-images').remove(paths);return toast(error.message||'ذخیره راهنما ناموفق بود');}
+  closeM();toast('راهنما ذخیره شد؛ برای نمایش به کاربران آن را منتشر کنید');go('admin');
+}
+function editSectionGuide(id,k){
+  const x=(cache.sectionGuideAdminRows||[]).find(v=>v.id===id);if(!x)return;
+  const imgs=(x.image_paths||[]).map((p,i)=>'<label><input type="checkbox" id="sg_keep_'+i+'" checked> نگه‌داشتن تصویر '+(i+1)+'</label><img src="'+esc(sb.storage.from('section-guide-images').getPublicUrl(p).data.publicUrl)+'" style="width:100%;height:100px;object-fit:contain;border-radius:8px">').join('');
+  openM('<h3>ویرایش راهنما</h3><label>مخاطب</label><select id="sg_audience"><option value="user" '+(x.audience==='user'?'selected':'')+'>کاربران</option><option value="admin" '+(x.audience==='admin'?'selected':'')+'>مدیران</option></select><label>عنوان</label><input id="sg_title" maxlength="160" value="'+esc(x.title)+'"><label>توضیحات</label><textarea id="sg_body" rows="7">'+esc(x.body||'')+'</textarea><label>تصاویر فعلی</label>'+imgs+'<label>افزودن تصویر (حداکثر مجموعاً ۵ تصویر)</label><input id="sg_files" type="file" accept="image/jpeg,image/png,image/webp" multiple><label>ترتیب نمایش</label><input id="sg_sort" type="number" value="'+Number(x.sort_order||0)+'"><button class="btn" onclick="saveSectionGuide(\''+id+'\',\''+k+'\')">ذخیره تغییرات</button><button class="btn o" onclick="closeM()">انصراف</button>');
+}
+async function saveSectionGuide(id,k){
+  const x=(cache.sectionGuideAdminRows||[]).find(v=>v.id===id);if(!x)return;
+  const title=$('sg_title').value.trim(),body=$('sg_body').value.trim(),files=[...($('sg_files').files||[])],sort_order=Number($('sg_sort').value)||0;
+  if(!title||!body)return toast('عنوان و متن راهنما الزامی است');
+  const keep=(x.image_paths||[]).filter((p,i)=>$('sg_keep_'+i)?.checked);
+  if(keep.length+files.length>5)return toast('حداکثر ۵ تصویر برای هر راهنما مجاز است');
+  let added=[];
+  try{
+    added=await uploadSectionGuideImages(k,files);
+    const image_paths=[...keep,...added];
+    const {error}=await sb.from('section_guides').update({audience:$('sg_audience').value,title,body,image_paths,sort_order,updated_by:U.id,updated_at:new Date().toISOString()}).eq('id',id);
+    if(error)throw error;
+    const removed=(x.image_paths||[]).filter(p=>!keep.includes(p));if(removed.length)await sb.storage.from('section-guide-images').remove(removed);
+  }catch(error){if(added.length)await sb.storage.from('section-guide-images').remove(added);return toast(error.message||'ذخیره تغییرات ناموفق بود');}
+  closeM();toast('راهنما به‌روزرسانی شد');go('admin');
+}
+async function toggleSectionGuidePublish(id,k,value){
+  const {error}=await sb.from('section_guides').update({is_published:value,updated_by:U.id,updated_at:new Date().toISOString()}).eq('id',id);
+  if(error)return toast(error.message);toast(value?'راهنما منتشر شد':'راهنما به پیش‌نویس تبدیل شد');go('admin');
+}
+async function deleteSectionGuide(id,k){
+  const x=(cache.sectionGuideAdminRows||[]).find(v=>v.id===id);if(!x||!confirm('این راهنما حذف شود؟'))return;
+  const {error}=await sb.from('section_guides').delete().eq('id',id);if(error)return toast(error.message);
+  if(x.image_paths?.length)await sb.storage.from('section-guide-images').remove(x.image_paths);
+  toast('راهنما حذف شد');go('admin');
+}
+
 /* ---------- عملیات ---------- */
 
 
