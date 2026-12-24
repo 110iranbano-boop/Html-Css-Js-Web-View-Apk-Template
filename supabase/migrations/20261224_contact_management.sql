@@ -1,7 +1,7 @@
 -- Private member-to-management contact desk with configurable routing.
 create table if not exists public.contact_routing (
   id uuid primary key default gen_random_uuid(),
-  topic_key text not null check (topic_key in ('suggestion','criticism','complaint','support','collaboration','membership','management','other')),
+  topic_key text not null check (topic_key in ('suggestion','criticism','complaint','manager_complaint','support','collaboration','membership','management','other')),
   section_key text not null check (section_key in ('general','library','forum','events','cafe','store','users','media')),
   manager_id uuid not null references auth.users(id) on delete restrict,
   updated_by uuid references auth.users(id) on delete set null,
@@ -75,13 +75,17 @@ $$;
 create or replace function public.apply_contact_routing()
 returns trigger language plpgsql security definer set search_path=public as $$
 begin
-  select cr.manager_id into new.assigned_manager_id
-  from public.contact_routing cr
-  where cr.topic_key=new.topic_key and cr.section_key=new.section_key;
-  if new.assigned_manager_id is null then
+  if new.topic_key='manager_complaint' then
+    select user_id into new.assigned_manager_id from public.user_roles where role='super_admin' limit 1;
+  else
     select cr.manager_id into new.assigned_manager_id
     from public.contact_routing cr
-    where cr.topic_key=new.topic_key and cr.section_key='general';
+    where cr.topic_key=new.topic_key and cr.section_key=new.section_key;
+    if new.assigned_manager_id is null then
+      select cr.manager_id into new.assigned_manager_id
+      from public.contact_routing cr
+      where cr.topic_key=new.topic_key and cr.section_key='general';
+    end if;
   end if;
   insert into public.contact_request_history(request_id,actor_id,action,new_value)
   values(new.id,new.user_id,'created',coalesce(new.assigned_manager_id::text,'unassigned'));
