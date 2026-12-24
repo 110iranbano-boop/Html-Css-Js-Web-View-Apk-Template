@@ -489,7 +489,8 @@ function saveCart(){if(!U)return;localStorage.setItem('cart_'+U.id,JSON.stringif
 async function refreshBadges(){
   if(!U){$('cb').classList.add('hidden');$('nb').classList.add('hidden');return;}
   const n=cart.reduce((s,i)=>s+i.qty,0);$('cb').textContent=fa(n);$('cb').classList.toggle('hidden',!n);
-  const{ok,d}=await api('/notifications');const u=ok?d.filter(x=>!x.is_read).length:0;
+  const [{ok,d},contactUnread]=await Promise.all([api('/notifications'),sb.from('contact_notifications').select('id',{count:'exact',head:true}).eq('user_id',U.id).eq('is_read',false)]);
+  const u=(ok?d.filter(x=>!x.is_read).length:0)+(contactUnread.count||0);
   $('nb').textContent=fa(u);$('nb').classList.toggle('hidden',!u);
 }
 const img=(u,i)=>u?`<img src="${esc(u)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=ph>${i}</div>'">`:`<div class="ph">${i}</div>`;
@@ -664,9 +665,12 @@ async mine(){
 },
 async notifs(){
   if(!requireLogin())return;
-  const{ok,d}=await api('/notifications');
-  $('main').innerHTML=(ok?d:[]).map(n=>`<div class="card" style="${n.is_read?'':'border-color:var(--gold)'}"><h3>${esc(n.title)}</h3><p>${esc(n.body||'')}</p><p>${when(n.created_at)}</p></div>`).join('')||'<div class="empty">اعلانی ندارید</div>';
-  if(ok&&d.some(n=>!n.is_read)){await send('/notifications/read','PUT');refreshBadges()}
+  const [{ok,d},contactRows]=await Promise.all([api('/notifications'),sb.from('contact_notifications').select('*').eq('user_id',U.id).order('created_at',{ascending:false}).limit(100)]);
+  const all=[...(ok?d:[]),...(contactRows.data||[]).map(n=>({...n,_contact:true}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  $('main').innerHTML=all.map(n=>'<div class="card" style="'+(n.is_read?'':'border-color:var(--gold)')+'" '+(n._contact?'onclick="openContactThread(\''+n.request_id+'\',false)"':'')+'><h3>'+esc(n.title)+'</h3><p>'+esc(n.body||'')+'</p><p>'+when(n.created_at)+'</p></div>').join('')||'<div class="empty">اعلانی ندارید</div>';
+  if(ok&&d.some(n=>!n.is_read))await send('/notifications/read','PUT');
+  if(contactRows.data?.some(n=>!n.is_read))await sb.from('contact_notifications').update({is_read:true}).eq('user_id',U.id).eq('is_read',false);
+  refreshBadges();
 },
 
 async forum(loadMore=false){
@@ -1130,6 +1134,7 @@ async function openContactThread(id,adminMode){
  for(const m of msgs||[]){body+='<div class="card"><div class="row"><b>'+(m.is_internal?'یادداشت داخلی':m.author_id===r.user_id?'پیام کاربر':'پاسخ مدیر')+'</b><small>'+when(m.created_at)+'</small></div><p style="white-space:pre-wrap">'+esc(m.body)+'</p>'+await contactImages(m.attachment_paths)+'</div>';}
  let h='<div class="row"><h2 class="admin-heading">'+esc(r.tracking_code)+'</h2>'+contactBadge(r.status)+'</div><p class="sub">'+esc(r.title)+' · '+esc(CONTACT_TOPICS[r.topic_key])+' · '+esc(CONTACT_SECTIONS[r.section_key])+'</p>'+body;
  if(r.status!=='closed')h+='<label>پیام جدید</label><textarea id="ctReply" rows="4" maxlength="6000"></textarea><label>پیوست تصویر</label><input id="ctReplyFile" type="file" accept="image/jpeg,image/png,image/webp">'+(adminMode?'<label><input type="checkbox" id="ctInternal"> یادداشت داخلی، فقط برای مدیران</label>':'')+'<button class="btn" onclick="sendContactReply(\''+id+'\','+!!adminMode+')">ارسال پیام</button>';
+ if(adminMode&&U?.is_super_admin){const [ps,rs]=await Promise.all([sb.from('profiles').select('id,display_name,phone').order('display_name').limit(1000),sb.from('user_roles').select('user_id,role')]);const mgrIds=new Set((rs.data||[]).filter(x=>['admin','super_admin'].includes(x.role)).map(x=>x.user_id));const mgrs=(ps.data||[]).filter(x=>mgrIds.has(x.id));h+='<label>ارجاع دستی به مدیر دیگر</label><select id="ctAssignee"><option value="">بدون مسئول (صف مدیر ارشد)</option>'+mgrs.map(x=>'<option value="'+x.id+'" '+(r.assigned_manager_id===x.id?'selected':'')+'>'+esc(x.display_name||x.phone||x.id)+'</option>').join('')+'</select><button class="btn o" onclick="assignContactManager(\''+id+'\')">ثبت مسئول جدید</button>';}
  if(adminMode)h+='<label>وضعیت پرونده</label><select id="ctStatus">'+Object.entries(CONTACT_STATUSES).map(([k,v])=>'<option value="'+k+'" '+(r.status===k?'selected':'')+'>'+v+'</option>').join('')+'</select><button class="btn o" onclick="saveContactStatus(\''+id+'\')">ذخیره وضعیت</button>';
  h+='<button class="btn o" onclick="closeM();go(\''+(adminMode?'admin':'contact')+'\')">بازگشت</button>';openM(h);
 }
@@ -1139,6 +1144,12 @@ async function sendContactReply(id,adminMode){
  let paths=[];try{paths=await uploadContactFile(id,file);const {error}=await sb.from('contact_messages').insert({request_id:id,author_id:U.id,body,is_internal,attachment_paths:paths});if(error)throw error;}
  catch(e){if(paths.length)await sb.storage.from('contact-request-images').remove(paths);return toast(e.message||'ارسال پیام ناموفق بود');}
  toast(is_internal?'یادداشت داخلی ثبت شد':'پیام ارسال شد');openContactThread(id,adminMode);
+}
+async function assignContactManager(id){
+ if(!U?.is_super_admin)return toast('فقط مدیر ارشد می‌تواند مسئول پرونده را تغییر دهد');
+ const assigned_manager_id=$('ctAssignee')?.value||null;
+ const {error}=await sb.from('contact_requests').update({assigned_manager_id}).eq('id',id);
+ if(error)return toast(error.message||'ارجاع مجدد ناموفق بود');toast('مسئول رسیدگی تغییر کرد');openContactThread(id,true);
 }
 async function saveContactStatus(id){
  const {error}=await sb.from('contact_requests').update({status:$('ctStatus').value}).eq('id',id);
