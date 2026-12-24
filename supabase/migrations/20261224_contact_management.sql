@@ -14,7 +14,7 @@ create table if not exists public.contact_requests (
   id uuid primary key default gen_random_uuid(),
   tracking_code text not null unique default ('SIM-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,10))),
   user_id uuid not null references auth.users(id) on delete cascade,
-  topic_key text not null check (topic_key in ('suggestion','criticism','complaint','support','collaboration','membership','management','other')),
+  topic_key text not null check (topic_key in ('suggestion','criticism','complaint','manager_complaint','support','collaboration','membership','management','other')),
   section_key text not null check (section_key in ('general','library','forum','events','cafe','store','users','media')),
   title text not null check (length(trim(title)) between 3 and 160),
   status text not null default 'new' check (status in ('new','in_progress','awaiting_user','answered','closed')),
@@ -23,6 +23,14 @@ create table if not exists public.contact_requests (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Keep the topic constraint compatible with the dedicated manager-complaint routing branch.
+-- Drop and recreate so this migration also repairs databases where the table already exists.
+alter table public.contact_requests
+  drop constraint if exists contact_requests_topic_key_check;
+alter table public.contact_requests
+  add constraint contact_requests_topic_key_check
+  check (topic_key in ('suggestion','criticism','complaint','manager_complaint','support','collaboration','membership','management','other'));
 
 create table if not exists public.contact_messages (
   id uuid primary key default gen_random_uuid(),
