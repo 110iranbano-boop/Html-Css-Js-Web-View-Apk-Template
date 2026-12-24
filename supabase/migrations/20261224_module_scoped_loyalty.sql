@@ -141,3 +141,74 @@ $$;
 
 grant execute on function public.submit_module_point_activity_request(text,text,text) to authenticated;
 grant execute on function public.review_module_point_activity_request(uuid,boolean,text,text) to authenticated;
+
+
+-- Section-level authorization for managers who have module permissions.
+create or replace function public.can_manage_loyalty_module(p_module_key text,p_action text default 'view')
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
+    exists(select 1 from public.user_roles
+      where user_id=auth.uid() and role='super_admin')
+    or exists(
+      select 1 from public.admin_permissions ap
+      where ap.user_id=auth.uid()
+        and ap.permission_key=case p_module_key
+          when 'library' then 'library.manage'
+          when 'forum' then 'forum.moderate'
+          when 'events' then 'events.manage'
+          when 'cafe' then 'cafe.manage'
+          when 'art' then 'store.manage'
+          else ''
+        end
+        and case p_action
+          when 'create' then ap.can_create
+          when 'update' then ap.can_update
+          else ap.can_view
+        end
+    );
+$$;
+
+alter table public.point_rules enable row level security;
+alter table public.rewards enable row level security;
+
+drop policy if exists point_rules_module_manager_read on public.point_rules;
+create policy point_rules_module_manager_read on public.point_rules
+  for select to authenticated
+  using (public.can_manage_loyalty_module(module_key,'view'));
+
+drop policy if exists point_rules_module_manager_insert on public.point_rules;
+create policy point_rules_module_manager_insert on public.point_rules
+  for insert to authenticated
+  with check (public.can_manage_loyalty_module(module_key,'create'));
+
+drop policy if exists point_rules_module_manager_update on public.point_rules;
+create policy point_rules_module_manager_update on public.point_rules
+  for update to authenticated
+  using (public.can_manage_loyalty_module(module_key,'update'))
+  with check (public.can_manage_loyalty_module(module_key,'update'));
+
+drop policy if exists rewards_module_manager_read on public.rewards;
+create policy rewards_module_manager_read on public.rewards
+  for select to authenticated
+  using (public.can_manage_loyalty_module(module_key,'view'));
+
+drop policy if exists rewards_module_manager_insert on public.rewards;
+create policy rewards_module_manager_insert on public.rewards
+  for insert to authenticated
+  with check (public.can_manage_loyalty_module(module_key,'create'));
+
+drop policy if exists rewards_module_manager_update on public.rewards;
+create policy rewards_module_manager_update on public.rewards
+  for update to authenticated
+  using (public.can_manage_loyalty_module(module_key,'update'))
+  with check (public.can_manage_loyalty_module(module_key,'update'));
+
+drop policy if exists member_point_activity_requests_module_manager_read on public.member_point_activity_requests;
+create policy member_point_activity_requests_module_manager_read
+  on public.member_point_activity_requests for select to authenticated
+  using (public.can_manage_loyalty_module(module_key,'view'));
