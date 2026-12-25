@@ -124,6 +124,42 @@ create table if not exists public.forum_audit_log (
   created_at timestamptz not null default now()
 );
 
+create or replace function public.audit_forum_change()
+returns trigger language plpgsql security definer set search_path=public as $$
+declare v_id uuid; v_payload jsonb;
+begin
+ if TG_OP='DELETE' then
+   v_id=old.id;
+   v_payload=to_jsonb(old)-'body'-'allowed_user_ids'-'reply_user_ids';
+ else
+   v_id=new.id;
+   v_payload=to_jsonb(new)-'body'-'allowed_user_ids'-'reply_user_ids';
+ end if;
+ insert into public.forum_audit_log(actor_id,action,object_type,object_id,details)
+ values(auth.uid(),lower(TG_OP),TG_TABLE_NAME,v_id,coalesce(v_payload,'{}'::jsonb));
+ if TG_OP='DELETE' then return old; else return new; end if;
+end;
+$$;
+
+drop trigger if exists forum_audit_circles on public.forum_circles;
+create trigger forum_audit_circles after insert or update or delete on public.forum_circles
+for each row execute function public.audit_forum_change();
+drop trigger if exists forum_audit_halls on public.forum_halls;
+create trigger forum_audit_halls after insert or update or delete on public.forum_halls
+for each row execute function public.audit_forum_change();
+drop trigger if exists forum_audit_discussions on public.forum_discussions;
+create trigger forum_audit_discussions after insert or update or delete on public.forum_discussions
+for each row execute function public.audit_forum_change();
+drop trigger if exists forum_audit_topics on public.forum_topics;
+create trigger forum_audit_topics after insert or update or delete on public.forum_topics
+for each row execute function public.audit_forum_change();
+drop trigger if exists forum_audit_comments on public.forum_comments;
+create trigger forum_audit_comments after insert or update or delete on public.forum_comments
+for each row execute function public.audit_forum_change();
+drop trigger if exists forum_audit_staff on public.forum_staff_assignments;
+create trigger forum_audit_staff after insert or update or delete on public.forum_staff_assignments
+for each row execute function public.audit_forum_change();
+
 create index if not exists forum_halls_circle_sort_idx on public.forum_halls(circle_id,sort_order);
 create index if not exists forum_discussions_hall_sort_idx on public.forum_discussions(hall_id,sort_order);
 create index if not exists forum_topics_discussion_created_idx on public.forum_topics(discussion_id,created_at desc);
