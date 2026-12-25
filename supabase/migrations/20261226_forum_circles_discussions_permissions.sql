@@ -183,6 +183,12 @@ create index if not exists forum_topics_discussion_created_idx on public.forum_t
 create index if not exists forum_staff_user_idx on public.forum_staff_assignments(user_id);
 create index if not exists forum_requests_status_idx on public.forum_manager_requests(status,created_at desc);
 
+-- Update the existing user guide to match the new forum vocabulary.
+update public.section_guides
+set title='راهنمای محفل گفت‌وگو',
+    body='ساختار محفل گفت‌وگو از محفل‌ها، تالارها، گفتارها و گپ‌ها تشکیل شده است. ابتدا محفل و تالار موردنظر را انتخاب کنید، سپس وارد گفتار شوید. هر گفتار می‌تواند چند گپ مستقل داشته باشد. برای ایجاد گپ یا ارسال پاسخ، وارد حساب کاربری شوید و مجوز لازم را داشته باشید. رعایت احترام و ضوابط گفت‌وگو الزامی است.'
+where section_key='forum' and audience='user' and title='گفت‌وگو در تالار';
+
 -- Seed the six initial circles and their halls without duplicating existing setup.
 insert into public.forum_circles(slug,title,description,icon,sort_order)
 values
