@@ -674,11 +674,12 @@ async mine(){
 },
 async notifs(){
   if(!requireLogin())return;
-  const [{ok,d},contactRows]=await Promise.all([api('/notifications'),sb.from('contact_notifications').select('*').eq('user_id',U.id).order('created_at',{ascending:false}).limit(100)]);
-  const all=[...(ok?d:[]),...(contactRows.data||[]).map(n=>({...n,_contact:true}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
-  $('main').innerHTML=all.map(n=>'<div class="card" style="'+(n.is_read?'':'border-color:var(--gold)')+'" '+(n._contact?'onclick="openContactThread(\''+n.request_id+'\',false)"':'')+'><h3>'+esc(n.title)+'</h3><p>'+esc(n.body||'')+'</p><p>'+when(n.created_at)+'</p></div>').join('')||'<div class="empty">اعلانی ندارید</div>';
+  const [{ok,d},contactRows,adminRows]=await Promise.all([api('/notifications'),sb.from('contact_notifications').select('*').eq('user_id',U.id).order('created_at',{ascending:false}).limit(100),sb.from('admin_notifications').select('*').eq('user_id',U.id).order('created_at',{ascending:false}).limit(100)]);
+  const all=[...(ok?d:[]),...(contactRows.data||[]).map(n=>({...n,_contact:true})),...(adminRows.data||[]).map(n=>({...n,_admin:true}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  $('main').innerHTML=all.map(n=>'<div class="card" style="'+(n.is_read?'':'border-color:var(--gold)')+'" '+(n._contact?'onclick="openContactThread(\''+n.request_id+'\',false)"':'')+'><h3>'+esc(n.title)+'</h3><p>'+esc(n.body||'')+'</p>'+(n.link_url&&/^https?:\/\//i.test(n.link_url)?'<p><a href="'+esc(n.link_url)+'" target="_blank" rel="noopener">مشاهده پیوند اعلان ←</a></p>':'')+'<p>'+when(n.created_at)+'</p></div>').join('')||'<div class="empty">اعلانی ندارید</div>';
   if(ok&&d.some(n=>!n.is_read))await send('/notifications/read','PUT');
   if(contactRows.data?.some(n=>!n.is_read))await sb.from('contact_notifications').update({is_read:true}).eq('user_id',U.id).eq('is_read',false);
+  if(adminRows.data?.some(n=>!n.is_read))await sb.from('admin_notifications').update({is_read:true,read_at:new Date().toISOString()}).eq('user_id',U.id).eq('is_read',false);
   refreshBadges();
 },
 
