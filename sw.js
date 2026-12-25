@@ -4,7 +4,7 @@ self.addEventListener('push',event=>{
   const title=String(payload.title||'کافه‌کتاب سیمرغ');
   const options={
     body:String(payload.body||'اعلان جدیدی دارید'),
-    icon:'/img/logo-192.png',
+    icon:'/img/logo-512.png',
     badge:'/img/favicon.png',
     data:{url:payload.url||payload.link_url||'/'},
     tag:payload.tag||'simorgh-notification',
