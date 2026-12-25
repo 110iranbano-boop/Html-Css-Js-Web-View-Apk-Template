@@ -886,7 +886,7 @@ async forum(){
   }
   const [topicsRes,staffRes]=await Promise.all([
     sb.from('forum_topics').select('*').eq('discussion_id',discussion.id).eq('status','published').order('is_featured',{ascending:false}).order('created_at',{ascending:false}).limit(50),
-    U?sb.from('forum_staff_assignments').select('id').eq('user_id',U.id).eq('staff_role','writer'):Promise.resolve({data:[]})
+    U?sb.from('forum_staff_assignments').select('staff_role,permissions,scope_type,scope_id').eq('user_id',U.id):Promise.resolve({data:[]})
   ]);
   if(topicsRes.error){$('main').innerHTML=crumbs+'<div class="empty">دریافت گپ‌ها ناموفق بود: '+esc(topicsRes.error.message)+'</div>';return;}
   const topics=topicsRes.data||[],ids=topics.map(t=>t.user_id),topicIds=topics.map(t=>t.id);
@@ -899,12 +899,12 @@ async forum(){
   const amap=Object.fromEntries((authors.data||[]).map(a=>[a.id,a]));
   const countMap=Object.fromEntries(topicIds.map((id,i)=>[id,counts[i]?.count||0]));
   cache.forumCommentAuthors={};
-  const canCreate=!!U&&(U.is_super_admin||U.can_create_topic||(staffRes.data||[]).length>0);
+  const staffRows=staffRes.data||[],canCreate=!!U&&(U.is_super_admin||U.can_create_topic||staffRows.some(x=>x.staff_role==='writer')),canModerate=!!U&&(U.is_super_admin||(U.permissions||[]).includes('forum.moderate')||staffRows.some(x=>x.staff_role==='assistant_moderator'&&(x.permissions||[]).includes('manage_topics')));
   const cards=topics.map(t=>{
     const a=amap[t.user_id]||{},picRows=(images.data||[]).filter(x=>x.topic_id===t.id);
     const pics=picRows.map(x=>'<img src="'+esc(sb.storage.from('forum-images').getPublicUrl(x.storage_path).data.publicUrl)+'" alt="'+esc(x.alt_text||'تصویر گپ')+'" loading="lazy">').join('');
     cache['topicComments_'+t.id]={items:[],offset:0,hasMore:true,loaded:false};
-    return '<article class="card"><div class="row">'+(a.avatar_url?'<img src="'+esc(a.avatar_url)+'" style="width:34px;height:34px;border-radius:50%;object-fit:cover">':'<span>👤</span>')+'<b>'+esc(a.display_name||'عضو سیمرغ')+'</b><small>'+when(t.created_at)+'</small>'+(t.is_featured?'<span class="badge">برگزیده</span>':'')+'</div><h3 class="topic-title">'+esc(t.title)+'</h3><p style="white-space:pre-wrap">'+esc(t.body)+'</p>'+(pics?'<div class="forum-images '+(picRows.length===1?'one':'multi')+'">'+pics+'</div>':'')+'<div class="topic-comments"><small class="sub" style="display:inline-block;margin-left:8px">'+fa(countMap[t.id]||0)+' پاسخ</small><button class="btn o s" id="topicToggle_'+t.id+'" onclick="toggleTopicComments(\''+t.id+'\')">نمایش پاسخ‌ها</button><div id="topicComments_'+t.id+'" class="hidden"><div id="topicCommentList_'+t.id+'"></div><button class="btn o s hidden" id="topicMore_'+t.id+'" onclick="loadMoreTopicComments(\''+t.id+'\')">نمایش پاسخ‌های بیشتر</button></div>'+(U?'<button class="btn o s" onclick="replyForum(\''+t.id+'\',null)">ثبت پاسخ</button>':'')+'</div>'+(U&&(U.is_super_admin||(U.permissions||[]).includes('forum.moderate'))?'<button class="btn r s" onclick="toggleForumTopicStatus(\''+t.id+'\',\'inactive\')">غیرفعال‌سازی گپ</button>':'')+'</article>';
+    return '<article class="card"><div class="row">'+(a.avatar_url?'<img src="'+esc(a.avatar_url)+'" style="width:34px;height:34px;border-radius:50%;object-fit:cover">':'<span>👤</span>')+'<b>'+esc(a.display_name||'عضو سیمرغ')+'</b><small>'+when(t.created_at)+'</small>'+(t.is_featured?'<span class="badge">برگزیده</span>':'')+'</div><h3 class="topic-title">'+esc(t.title)+'</h3><p style="white-space:pre-wrap">'+esc(t.body)+'</p>'+(pics?'<div class="forum-images '+(picRows.length===1?'one':'multi')+'">'+pics+'</div>':'')+'<div class="topic-comments"><small class="sub" style="display:inline-block;margin-left:8px">'+fa(countMap[t.id]||0)+' پاسخ</small><button class="btn o s" id="topicToggle_'+t.id+'" onclick="toggleTopicComments(\''+t.id+'\')">نمایش پاسخ‌ها</button><div id="topicComments_'+t.id+'" class="hidden"><div id="topicCommentList_'+t.id+'"></div><button class="btn o s hidden" id="topicMore_'+t.id+'" onclick="loadMoreTopicComments(\''+t.id+'\')">نمایش پاسخ‌های بیشتر</button></div>'+(U?'<button class="btn o s" onclick="replyForum(\''+t.id+'\',null)">ثبت پاسخ</button>':'')+'</div>'+(canModerate?'<div class="row"><button class="btn r s" onclick="toggleForumTopicStatus(\''+t.id+'\',\'inactive\')">غیرفعال‌سازی گپ</button><button class="btn o s" onclick="toggleForumTopicVisibility(\''+t.id+'\','+(!t.is_visible)+')">'+(t.is_visible?'مخفی‌کردن':'نمایش گپ')+'</button></div>':'')+'</article>';
   }).join('');
   $('main').innerHTML=crumbs+'<h2 class="admin-heading">'+esc(discussion.title)+'</h2><p class="sub">'+esc(discussion.description||'')+'</p>'+(canCreate?'<button class="btn" onclick="newForumTopic(\''+discussion.id+'\')">+ ایجاد گپ</button>':!U?'<div class="card"><p>برای مشارکت در محفل گفت‌وگو وارد حساب کاربری شوید.</p><button class="btn o" onclick="requireLogin()">ورود یا ثبت‌نام</button></div>':'<p class="sub">برای ایجاد گپ در این گفتار مجوز لازم است.</p>')+(cards||'<div class="empty">هنوز گپی در این گفتار ثبت نشده است.</div>');
 },
@@ -1666,6 +1666,7 @@ function forumBack(level){const n=window.forumNav||(window.forumNav={});if(level
 function forumOpenCircle(id){window.forumNav={circleId:id,hallId:null,discussionId:null};go('forum');}
 function forumOpenHall(id){window.forumNav.hallId=id;window.forumNav.discussionId=null;go('forum');}
 function forumOpenDiscussion(id){window.forumNav.discussionId=id;go('forum');}
+async function toggleForumTopicVisibility(id,visible){if(!requireLogin())return;const {error}=await sb.from('forum_topics').update({is_visible:visible}).eq('id',id);if(error)return toast(error.message);toast(visible?'گپ نمایش داده شد':'گپ مخفی شد');go('forum');}
 async function toggleForumTopicStatus(id,status){
  if(!requireLogin())return;
  const next=status==='inactive'?'inactive':'published';
