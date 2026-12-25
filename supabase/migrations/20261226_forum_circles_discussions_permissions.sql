@@ -276,7 +276,7 @@ create or replace function public.forum_user_matches(
 ) returns boolean language sql stable security definer set search_path=public as $$
   select case p_mode
     when 'public' then true
-    when 'managers' then public.forum_is_manager() or has_permission('forum.moderate','view')
+    when 'managers' then public.forum_is_manager()
     when 'users' then auth.uid()=any(coalesce(p_user_ids,'{}'::uuid[]))
     when 'levels' then exists(
       select 1 from public.profiles p
@@ -355,16 +355,16 @@ returns boolean language sql stable security definer set search_path=public as $
     or exists(select 1 from public.forum_permissions fp where fp.user_id=auth.uid() and fp.can_create_topic)
     or exists(select 1 from public.forum_staff_assignments a
       where a.user_id=auth.uid() and a.staff_role='writer'
-        and (a.scope_id=p_discussion_id or exists(
+        and exists(
           select 1 from public.forum_discussions d join public.forum_halls h on h.id=d.hall_id
           where d.id=p_discussion_id and (
             (a.scope_type='circle' and a.scope_id=h.circle_id)
             or (a.scope_type='hall' and a.scope_id=h.id)
             or (a.scope_type='discussion' and a.scope_id=d.id)
           )
-        )))
+        ))
   );
-$$;
+$;
 
 -- Replace broad legacy SELECT policies: visibility is now evaluated through the full hierarchy.
 drop policy if exists forum_topics_read_published on public.forum_topics;
@@ -513,6 +513,7 @@ begin
   if length(trim(coalesce(p_description,'')))<3 then raise exception 'شرح درخواست را کامل کنید'; end if;
   ident=trim(coalesce(p_identifier,''));
   if p_request_type<>'other' and ident='' then raise exception 'نام کاربری یا شماره تماس کاربر را وارد کنید'; end if;
+  if p_request_type='assistant_moderator' and coalesce(cardinality(p_permissions),0)=0 then raise exception 'حداقل یک مجوز برای دستیار ناظر انتخاب کنید'; end if;
   if p_request_type<>'other' then
     normalized=regexp_replace(ident,'[^0-9]','','g');
     select count(*) into matches_count from public.profiles p
@@ -548,6 +549,7 @@ begin
   if exists(select 1 from unnest(coalesce(p_permissions,'{}'::text[])) x where x not in ('manage_topics','manage_visibility','manage_reply_permissions','manage_discussions','manage_halls','review_reports','delete_replies')) then raise exception 'مجوز انتخاب‌شده معتبر نیست'; end if;
   select * into r from public.forum_manager_requests where id=p_request_id for update;
   if not found or r.status<>'pending' then raise exception 'درخواست در دسترس نیست یا قبلاً بررسی شده است'; end if;
+  if p_decision='approved' and r.request_type='assistant_moderator' and coalesce(cardinality(p_permissions),cardinality(r.requested_permissions),0)=0 then raise exception 'برای دستیار ناظر حداقل یک مجوز لازم است'; end if;
   if p_decision='approved' and r.request_type in ('assistant_moderator','writer') then
     if r.target_user_id is null or r.scope_type is null or r.scope_id is null then
       raise exception 'اطلاعات کاربر یا محدوده درخواست کامل نیست';
@@ -645,6 +647,22 @@ drop trigger if exists forum_discussions_update_guard on public.forum_discussion
 create trigger forum_discussions_update_guard before update on public.forum_discussions
 for each row execute function public.guard_forum_discussion_update();
 
+create or replace function public.forum_delete_topic(p_topic_id uuid)
+returns boolean language plpgsql security definer set search_path=public as $$
+begin
+ if not (public.is_super_admin() or has_permission('forum.manage','delete')) then
+   raise exception 'فقط مدیر ارشد مجاز به حذف کامل گپ است';
+ end if;
+ if not exists(select 1 from public.forum_topics where id=p_topic_id) then return false; end if;
+ delete from public.forum_comments where topic_id=p_topic_id;
+ delete from public.forum_topic_images where topic_id=p_topic_id;
+ delete from public.forum_topics where id=p_topic_id;
+ insert into public.forum_audit_log(actor_id,action,object_type,object_id)
+ values(auth.uid(),'deleted','topic',p_topic_id);
+ return true;
+end;
+$$;
+
 -- RLS for the new hierarchy and request/assignment data.
 alter table public.forum_circles enable row level security;
 alter table public.forum_halls enable row level security;
@@ -655,7 +673,8 @@ alter table public.forum_audit_log enable row level security;
 
 grant select on public.forum_circles,public.forum_halls,public.forum_discussions to anon,authenticated;
 grant insert,update,delete on public.forum_circles,public.forum_halls,public.forum_discussions to authenticated;
-grant select,insert,update,delete on public.forum_staff_assignments,public.forum_manager_requests to authenticated;
+grant select,update,delete on public.forum_staff_assignments,public.forum_manager_requests to authenticated;
+revoke insert on public.forum_manager_requests from authenticated;
 revoke all on public.forum_audit_log from anon,authenticated;
 grant select on public.forum_audit_log to authenticated;
 revoke all on sequence public.forum_audit_log_id_seq from anon,authenticated;
@@ -735,5 +754,6 @@ grant execute on function public.forum_can_create_topic(uuid) to authenticated;
 grant execute on function public.forum_submit_manager_request(text,text,text,uuid,text[],text) to authenticated;
 grant execute on function public.forum_review_manager_request(uuid,text,text[],text) to authenticated;
 grant execute on function public.forum_create_discussion_topic(uuid,text,text,text,bigint[],uuid[],boolean,text,bigint[],uuid[]) to authenticated;
+grant execute on function public.forum_delete_topic(uuid) to authenticated;
 
 commit;
