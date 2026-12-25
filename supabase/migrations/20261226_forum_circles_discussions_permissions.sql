@@ -233,7 +233,20 @@ on conflict(circle_id,slug) do nothing;
 
 -- Role-based visibility for the two restricted circles.
 update public.forum_circles set access_mode='managers' where slug='managers';
-update public.forum_circles set access_mode='levels' where slug='bookkeepers';
+update public.forum_circles
+set access_mode='levels',
+    allowed_level_ids=(
+      select coalesce(array_agg(ml.id order by ml.sort_order,ml.id),'{}'::bigint[])
+      from public.membership_levels ml
+      where ml.is_active
+        and ml.min_points >= (
+          select base.min_points
+          from public.membership_levels base
+          where base.id=3
+          limit 1
+        )
+    )
+where slug='bookkeepers';
 
 -- Every hall initially receives a default discussion so legacy topics can be retained.
 insert into public.forum_discussions(hall_id,slug,title,description,sort_order)
