@@ -160,6 +160,23 @@ drop trigger if exists forum_audit_staff on public.forum_staff_assignments;
 create trigger forum_audit_staff after insert or update or delete on public.forum_staff_assignments
 for each row execute function public.audit_forum_change();
 
+create table if not exists public.forum_reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null references auth.users(id) on delete cascade,
+  target_type text not null check (target_type in ('topic','comment')),
+  target_id uuid not null,
+  topic_id uuid not null references public.forum_topics(id) on delete cascade,
+  reason text not null check (length(trim(reason)) between 3 and 120),
+  details text,
+  status text not null default 'pending' check (status in ('pending','reviewed','dismissed')),
+  reviewed_by uuid references auth.users(id) on delete set null,
+  review_note text,
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists forum_reports_status_idx on public.forum_reports(status,created_at desc);
+create index if not exists forum_reports_topic_idx on public.forum_reports(topic_id,created_at desc);
+
 create index if not exists forum_halls_circle_sort_idx on public.forum_halls(circle_id,sort_order);
 create index if not exists forum_discussions_hall_sort_idx on public.forum_discussions(hall_id,sort_order);
 create index if not exists forum_topics_discussion_created_idx on public.forum_topics(discussion_id,created_at desc);
@@ -660,6 +677,26 @@ begin
  return true;
 end;
 $$;
+
+alter table public.forum_reports enable row level security;
+grant select,insert,update on public.forum_reports to authenticated;
+drop policy if exists forum_reports_read_related on public.forum_reports;
+create policy forum_reports_read_related on public.forum_reports for select to authenticated
+using (reporter_id=auth.uid() or public.is_super_admin()
+  or public.forum_has_staff_permission('review_reports','topic',topic_id));
+drop policy if exists forum_reports_insert_self on public.forum_reports;
+create policy forum_reports_insert_self on public.forum_reports for insert to authenticated
+with check (reporter_id=auth.uid()
+  and public.forum_can_view_topic(topic_id)
+  and ((target_type='topic' and target_id=topic_id)
+    or (target_type='comment' and exists(select 1 from public.forum_comments c where c.id=target_id and c.topic_id=topic_id))));
+drop policy if exists forum_reports_review_update on public.forum_reports;
+create policy forum_reports_review_update on public.forum_reports for update to authenticated
+using (public.is_super_admin() or public.forum_has_staff_permission('review_reports','topic',topic_id))
+with check (public.is_super_admin() or public.forum_has_staff_permission('review_reports','topic',topic_id));
+drop trigger if exists forum_audit_reports on public.forum_reports;
+create trigger forum_audit_reports after insert or update or delete on public.forum_reports
+for each row execute function public.audit_forum_change();
 
 -- RLS for the new hierarchy and request/assignment data.
 alter table public.forum_circles enable row level security;
