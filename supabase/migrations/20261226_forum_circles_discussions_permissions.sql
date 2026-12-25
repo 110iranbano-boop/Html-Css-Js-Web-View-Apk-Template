@@ -297,7 +297,6 @@ create or replace function public.forum_can_create_topic(p_discussion_id uuid)
 returns boolean language sql stable security definer set search_path=public as $$
   select auth.uid() is not null and (
     public.is_super_admin()
-    or has_permission('forum.moderate','view')
     or exists(select 1 from public.forum_permissions fp where fp.user_id=auth.uid() and fp.can_create_topic)
     or exists(select 1 from public.forum_staff_assignments a
       where a.user_id=auth.uid() and a.staff_role='writer'
@@ -317,20 +316,25 @@ drop policy if exists forum_topics_read_published on public.forum_topics;
 drop policy if exists guest_read_published_forum_topics on public.forum_topics;
 create policy forum_topics_read_hierarchy on public.forum_topics
 for select to anon,authenticated
-using (public.forum_can_view_topic(id) or has_permission('forum.manage','view'));
+using (public.forum_can_view_topic(id) or has_permission('forum.manage','view')
+  or has_permission('forum.moderate','view')
+  or public.forum_has_staff_permission('manage_topics','topic',id));
 
 drop policy if exists forum_comments_read_published on public.forum_comments;
 drop policy if exists guest_read_published_forum_comments on public.forum_comments;
 create policy forum_comments_read_hierarchy on public.forum_comments
 for select to anon,authenticated
 using ((status='published' and public.forum_can_view_topic(topic_id))
-  or has_permission('forum.manage','view') or public.is_super_admin());
+  or has_permission('forum.manage','view') or has_permission('forum.moderate','view')
+  or public.forum_has_staff_permission('manage_topics','topic',topic_id) or public.is_super_admin());
 
 drop policy if exists forum_images_read on public.forum_topic_images;
 drop policy if exists guest_read_images_of_published_topics on public.forum_topic_images;
 create policy forum_images_read_hierarchy on public.forum_topic_images
 for select to anon,authenticated
-using (public.forum_can_view_topic(topic_id) or has_permission('forum.manage','view'));
+using (public.forum_can_view_topic(topic_id) or has_permission('forum.manage','view')
+  or has_permission('forum.moderate','view')
+  or public.forum_has_staff_permission('manage_topics','topic',topic_id));
 
 -- Moderators may deactivate/reactivate, but cannot delete topics.
 drop policy if exists "forum topics moderators delete" on public.forum_topics;
@@ -529,8 +533,10 @@ alter table public.forum_audit_log enable row level security;
 
 grant select on public.forum_circles,public.forum_halls,public.forum_discussions to anon,authenticated;
 grant insert,update,delete on public.forum_circles,public.forum_halls,public.forum_discussions to authenticated;
-grant select,insert,update,delete on public.forum_staff_assignments,public.forum_manager_requests,public.forum_audit_log to authenticated;
-grant usage,select on sequence public.forum_audit_log_id_seq to authenticated;
+grant select,insert,update,delete on public.forum_staff_assignments,public.forum_manager_requests to authenticated;
+revoke all on public.forum_audit_log from anon,authenticated;
+grant select on public.forum_audit_log to authenticated;
+revoke all on sequence public.forum_audit_log_id_seq from anon,authenticated;
 
 drop policy if exists forum_circles_read on public.forum_circles;
 create policy forum_circles_read on public.forum_circles for select to anon,authenticated
@@ -574,8 +580,6 @@ drop policy if exists forum_audit_super_admin_read on public.forum_audit_log;
 create policy forum_audit_super_admin_read on public.forum_audit_log for select to authenticated
 using (public.is_super_admin());
 drop policy if exists forum_audit_insert_actor on public.forum_audit_log;
-create policy forum_audit_insert_actor on public.forum_audit_log for insert to authenticated
-with check (actor_id=auth.uid());
 
 grant execute on function public.forum_is_manager() to anon,authenticated;
 grant execute on function public.forum_has_staff_permission(text,text,uuid) to authenticated;
