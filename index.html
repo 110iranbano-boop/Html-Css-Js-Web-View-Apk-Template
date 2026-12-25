@@ -1650,8 +1650,9 @@ function forumNodeSettings(table,x){
  return '<div class="card"><b>'+esc(x.title)+'</b><label><input type="checkbox" '+(x.is_visible?'checked':'')+' onchange="updateForumNode(\''+table+'\',\''+id+'\',{is_visible:this.checked})"> نمایش محتوا</label><details><summary>تنظیم دسترسی و پاسخ‌گویی</summary><label>چه کسانی بتوانند مشاهده کنند؟</label><select id="fa_'+id+'">'+accessModes.map(v=>'<option value="'+v[0]+'" '+(x.access_mode===v[0]?'selected':'')+'>'+v[1]+'</option>').join('')+'</select><label>شناسه رده‌ها (با کاما جدا شود)</label><input id="fl_'+id+'" value="'+esc((x.allowed_level_ids||[]).join(','))+'" placeholder="مثلاً 2,3"><label>شناسه کاربران (UUID، با کاما جدا شود)</label><input id="fu_'+id+'" value="'+esc((x.allowed_user_ids||[]).join(','))+'"><label><input id="fre_'+id+'" type="checkbox" '+(x.reply_enabled?'checked':'')+'> امکان پاسخ‌دادن فعال باشد</label><label>چه کسانی بتوانند پاسخ دهند؟</label><select id="frm_'+id+'">'+replyModes.map(v=>'<option value="'+v[0]+'" '+(x.reply_mode===v[0]?'selected':'')+'>'+v[1]+'</option>').join('')+'</select><label>شناسه رده‌های مجاز برای پاسخ</label><input id="frl_'+id+'" value="'+esc((x.reply_level_ids||[]).join(','))+'"><label>شناسه کاربران مجاز برای پاسخ</label><input id="fru_'+id+'" value="'+esc((x.reply_user_ids||[]).join(','))+'"><button class="btn s" onclick="saveForumNodeAccess(\''+table+'\',\''+id+'\')">ذخیره تنظیمات</button></details></div>';
 }
 async function renderForumStructureAdmin(){
- const [c,h,d]=await Promise.all([sb.from('forum_circles').select('*').order('sort_order'),sb.from('forum_halls').select('*').order('sort_order'),sb.from('forum_discussions').select('*').order('sort_order')]);
- if(c.error||h.error||d.error)return '<div class="empty">دریافت ساختار محفل ناموفق بود.</div>';
+ const [c,h,d,staff]=await Promise.all([sb.from('forum_circles').select('*').order('sort_order'),sb.from('forum_halls').select('*').order('sort_order'),sb.from('forum_discussions').select('*').order('sort_order'),sb.from('forum_staff_assignments').select('*').order('created_at',{ascending:false})]);
+ if(c.error||h.error||d.error||staff.error)return '<div class="empty">دریافت ساختار محفل ناموفق بود.</div>';
+ const staffIds=[...new Set((staff.data||[]).map(x=>x.user_id))];const staffProfiles=staffIds.length?await sb.from('profiles').select('id,display_name,username').in('id',staffIds):{data:[]};const staffMap=Object.fromEntries((staffProfiles.data||[]).map(x=>[x.id,x]));
  const circleOpts=(c.data||[]).map(x=>'<option value="'+x.id+'">'+esc(x.title)+'</option>').join('');
  const hallOpts=(h.data||[]).map(x=>'<option value="'+x.id+'">'+esc(x.title)+'</option>').join('');
  return '<h3 class="admin-heading">مدیریت ساختار محفل گفت‌وگو</h3><p class="sub">ساختار چهارسطحی: محفل ← تالار ← گفتار ← گپ. نمایش، دسترسی و پاسخ‌گویی در هر سطح مستقل تنظیم می‌شود. برای دسترسی رده‌ای، شناسه رده را وارد کنید.</p>'+
@@ -1660,7 +1661,8 @@ async function renderForumStructureAdmin(){
  '<div class="card"><h3>افزودن گفتار</h3><select id="fdParent">'+hallOpts+'</select><input id="fdTitle" placeholder="عنوان گفتار"><input id="fdSlug" placeholder="شناسه انگلیسی یکتا"><textarea id="fdDesc" placeholder="توضیحات"></textarea><button class="btn s" onclick="createForumNode(\'forum_discussions\')">ایجاد گفتار</button></div>'+
  '<h3>محفل‌ها</h3>'+(c.data||[]).map(x=>forumNodeSettings('forum_circles',x)).join('')+
  '<h3>تالارها</h3>'+(h.data||[]).map(x=>forumNodeSettings('forum_halls',x)).join('')+
- '<h3>گفتارها</h3>'+(d.data||[]).map(x=>forumNodeSettings('forum_discussions',x)).join('');
+ '<h3>گفتارها</h3>'+(d.data||[]).map(x=>forumNodeSettings('forum_discussions',x)).join('')+
+ '<h3>مجوزهای ناظر و نویسنده</h3>'+(staff.data||[]).map(x=>'<div class="card"><b>'+esc(staffMap[x.user_id]?.display_name||'کاربر')+'</b><p>@'+esc(staffMap[x.user_id]?.username||'—')+' · '+(x.staff_role==='writer'?'نویسنده':'دستیار ناظر')+' · '+esc(x.scope_type)+'</p><label>مجوزها (با کاما جدا شود)</label><input id="staffPerms_'+x.id+'" value="'+esc((x.permissions||[]).join(','))+'" '+(!U.is_super_admin?'disabled':'')+'><small>شناسه محدوده: '+esc(x.scope_id||'—')+'</small>'+(U.is_super_admin?'<button class="btn s" onclick="saveForumStaffAssignment(\''+x.id+'\')">ذخیره مجوزها</button><button class="btn r s" onclick="revokeForumStaffAssignment(\''+x.id+'\')">لغو مجوز</button>':'')+'</div>').join('')+'<p class="sub">اعطای مجوز جدید از مسیر بررسی درخواست‌های ناظر انجام می‌شود.</p>');
 }
 async function saveForumNodeAccess(table,id){
  const nums=v=>(v||'').split(',').map(x=>Number(x.trim())).filter(x=>Number.isInteger(x)&&x>0);
@@ -1668,6 +1670,8 @@ async function saveForumNodeAccess(table,id){
  const patch={access_mode:$('fa_'+id).value,allowed_level_ids:nums($('fl_'+id).value),allowed_user_ids:ids($('fu_'+id).value),reply_enabled:$('fre_'+id).checked,reply_mode:$('frm_'+id).value,reply_level_ids:nums($('frl_'+id).value),reply_user_ids:ids($('fru_'+id).value)};
  const {error}=await sb.from(table).update(patch).eq('id',id);if(error)return toast(error.message);toast('تنظیمات دسترسی و پاسخ‌گویی ذخیره شد');go('admin');
 }
+async function saveForumStaffAssignment(id){if(!U?.is_super_admin)return toast('فقط مدیر ارشد مجاز است');const permissions=($('staffPerms_'+id).value||'').split(',').map(x=>x.trim()).filter(Boolean);const {error}=await sb.from('forum_staff_assignments').update({permissions,updated_at:new Date().toISOString()}).eq('id',id);if(error)return toast(error.message);toast('مجوزها به‌روزرسانی شد');go('admin');}
+async function revokeForumStaffAssignment(id){if(!U?.is_super_admin)return toast('فقط مدیر ارشد مجاز است');if(!confirm('این مجوز لغو شود؟'))return;const {error}=await sb.from('forum_staff_assignments').delete().eq('id',id);if(error)return toast(error.message);toast('مجوز لغو شد');go('admin');}
 async function createForumNode(table){
  let payload={};
  if(table==='forum_circles')payload={title:$('fcTitle').value.trim(),slug:$('fcSlug').value.trim(),description:$('fcDesc').value.trim()};
