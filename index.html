@@ -376,6 +376,23 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid 
 .account-accordion[open]>.account-accordion-summary:after{content:"−"}
 .account-accordion-summary small{font-size:11px;font-weight:400;color:#777d72;text-align:left}
 .account-accordion-content{padding-top:10px}
+
+/* More menu visual system and membership milestone icons */
+.nav button{gap:4px}
+.nav button img{width:23px;height:23px;object-fit:contain}
+.nav button>span{display:block}
+.more-menu{padding:9px;display:flex;flex-direction:column;gap:4px}
+.more-menu button{display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 11px;border:0;border-radius:12px;text-align:right;background:transparent;color:#21433d}
+.more-menu button:active,.more-menu button:focus-visible{background:#f1e6d2;outline:none}
+.more-menu-icon{width:38px;height:38px;min-width:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(145deg,#fff4dc,#ead7b3);border:1px solid #e2c995}
+.more-menu-icon img{width:23px;height:23px;object-fit:contain}
+.more-menu-label{flex:1;font-size:13px;font-weight:700}
+.more-menu-arrow{font-size:23px;color:#b18a4d;line-height:1}
+.membership-progress-standalone{margin:0 0 12px}
+.membership-step-icon{font-size:17px;line-height:1}
+.membership-step-mark.membership-step-icon{background:linear-gradient(145deg,#fff0c9,#e3c17f);color:#174c45;box-shadow:inset 0 0 0 1px #d2ac66}
+.membership-step.completed .membership-step-mark.membership-step-icon{background:linear-gradient(145deg,#e5f3e6,#a9cbb0);color:#285a49}
+.membership-step.current .membership-step-mark.membership-step-icon{background:linear-gradient(145deg,#f8dfa0,#c99a4b);color:#fff;box-shadow:0 2px 8px #b78b3b40}
 </style>
 </head>
 <body>
@@ -580,7 +597,7 @@ function boot(){
   $('userCard').innerHTML=U?((U.avatar_url?'<img src="'+esc(U.avatar_url)+'" alt="">':'<span style="font-size:20px">👤</span>')+'<span>'+esc(U.full_name||'حساب کاربری')+'</span>'+(U.is_suspended?'<i class="suspension-dot"></i>':'')):'<span style="font-size:18px">👤</span><span>مهمان · ورود</span>';
   $('notifsButton').classList.toggle('hidden',!U);$('cartButton').classList.toggle('hidden',!U);
   const N=[['home','home','خانه'],['library','library','کتابخانه'],['cafe','cafe','کافه'],['art','art','فروشگاه'],['more','more','بیشتر']];
-  $('nav').innerHTML=N.map(([k,i,t])=>`<button data-k="${k}" onclick="${k==='more'?'toggleMoreMenu()':"go('"+k+"')"}">${k==='more'?'⋯':k==='contact'?'💬':k==='art'?'🛍️':ic(i)}${t}</button>`).join('');
+  $('nav').innerHTML=N.map(([k,i,t])=>`<button data-k="${k}" onclick="${k==='more'?'toggleMoreMenu()':"go('"+k+"')"}">${k==='more'?'⋯':ic(i)}<span>${t}</span></button>`).join('');
   go('home');refreshBadges();
 }
 const TITLES={contact:'ارتباط با مدیران',home:'سیمرغ',cafe:'کافه و خوراکی',library:'بخش کتاب',events:'رویدادها',forum:'تالار گفت‌وگو',art:'فروشگاه سیمرغ',cart:'سبد خرید',account:'حساب کاربری',notifs:'اعلان‌ها',mine:'درخواست‌های من',admin:'پنل مدیریت'};
@@ -604,11 +621,11 @@ async function go(p,arg,force=false){
 }
 function toggleMoreMenu(){
  const old=$('moreMenu');if(old){old.remove();return;}
- const items=[['events','رویدادها'],['forum','تالار گفت‌وگو'],['contact','ارتباط با مدیران'],['account','حساب کاربری']];
- if(U)items.push(['mine','درخواست‌های من'],['notifs','اعلان‌ها']);
- if(U?.role==='admin'||U?.is_super_admin)items.push(['admin','پنل مدیریت']);
+ const items=[['events','رویدادها','events'],['forum','تالار گفت‌وگو','forum'],['contact','ارتباط با مدیران','contact'],['account','حساب کاربری','account']];
+ if(U)items.push(['mine','درخواست‌های من','request'],['notifs','اعلان‌ها','bell']);
+ if(U?.role==='admin'||U?.is_super_admin)items.push(['admin','پنل مدیریت','settings']);
  const box=document.createElement('div');box.id='moreMenu';box.className='more-menu';
- box.innerHTML=items.map(([p,t])=>`<button onclick="document.getElementById('moreMenu').remove();go('${p}')">${t}</button>`).join('');
+ box.innerHTML=items.map(([p,t,icon])=>`<button onclick="document.getElementById('moreMenu').remove();go('${p}')"><span class="more-menu-icon">${ic(icon)}</span><span class="more-menu-label">${t}</span><span class="more-menu-arrow">‹</span></button>`).join('');
  document.body.appendChild(box);
 }
 function renderStorefront(){
@@ -797,18 +814,20 @@ async account(){
   const remainingPoints=upcomingLevel?Math.max(0,progressEnd-membershipPoints):0;
   const ladderHtml=[...levelRows].reverse().map((item,index)=>{
     const achieved=membershipPoints>=Number(item.min_points||0),current=currentLevel?item===currentLevel:item===levelRows[0];
-    const state=current?'current':(achieved?'completed':'locked'),symbol=current?'●':(achieved?'✓':'○');
-    return '<div class="membership-step '+state+'" style="--step-index:'+index+'"><span class="membership-step-mark">'+symbol+'</span><div class="membership-step-copy"><b>'+esc(item.name)+'</b><small>حداقل '+fa(item.min_points)+' امتیاز پیشرفت</small></div><span class="membership-step-state">'+(current?'رتبه کنونی':(achieved?'تکمیل‌شده':'قفل'))+'</span></div>';
+    const state=current?'current':(achieved?'completed':'locked');
+    const levelIcons=['🌱','🌿','🌳','🔥','🪶','🪽','🦅','✨','👑'];
+    const levelIcon=levelIcons[Math.min(levelRows.length-1-index,levelIcons.length-1)]||'✦';
+    return '<div class="membership-step '+state+'" style="--step-index:'+index+'"><span class="membership-step-mark membership-step-icon">'+levelIcon+'</span><div class="membership-step-copy"><b>'+esc(item.name)+'</b><small>حداقل '+fa(item.min_points)+' امتیاز پیشرفت</small></div><span class="membership-step-state">'+(current?'رتبه کنونی':(achieved?'تکمیل‌شده':'قفل'))+'</span></div>';
   }).join('')||'<div class="empty">سطحی برای عضویت تعریف نشده است.</div>';
   const profileAvatar=U.avatar_url?'<img src="'+esc(U.avatar_url)+'" class="membership-avatar">':'<div class="membership-avatar membership-avatar-placeholder">👤</div>';
   $("main").innerHTML=
   '<section class="mc membership-card"><div class="membership-card-top"><div class="membership-identity">'+profileAvatar+'<div><b class="membership-name">'+esc(U.full_name)+'</b><small>'+esc(U.phone)+'</small></div></div><div class="membership-status">'+suspended+'</div></div>'+
   '<div class="membership-card-bottom"><div><small>کارت عضویت سیمرغ</small><b class="code">'+esc(U.member_code||"—")+'</b></div><div class="membership-role">'+badge(U.role==="admin"?(U.is_super_admin?"مدیر ارشد":"مدیر بخش"):"عضو")+'</div></div></section>'+
-  '<details class="account-accordion card"><summary class="account-accordion-summary"><span>امتیازها و ارتقای عضویت</span><small>سطح فعلی، مسیر پیشرفت و اعتبار قابل‌خرج</small></summary><div class="account-accordion-content"><section class="membership-progress-card"><div class="membership-progress-heading"><div><small>سطح فعلی</small><h3>'+esc(currentLevel?.name||'هنوز به سطح اول نرسیده‌اید')+'</h3></div><div class="membership-xp"><b>'+fa(membershipPoints)+'</b><small>امتیاز پیشرفت</small></div></div>'+
+  '<section class="membership-progress-card"><div class="membership-progress-heading"><div><small>سطح فعلی</small><h3>'+esc(currentLevel?.name||'هنوز به سطح اول نرسیده‌اید')+'</h3></div><div class="membership-xp"><b>'+fa(membershipPoints)+'</b><small>امتیاز پیشرفت</small></div></div>'+
   '<div class="membership-progress-track"><div class="membership-progress-fill" style="width:'+progressPercent+'%"></div></div>'+
   '<div class="membership-progress-meta">'+(upcomingLevel?'<span>هدف بعدی: '+esc(upcomingLevel.name)+'</span><b>'+fa(remainingPoints)+' امتیاز باقی‌مانده</b>':'<span>بالاترین سطح عضویت</span><b>مسیر تکمیل شده</b>')+'</div>'+
   '<div class="membership-ladder-title">مسیر ارتقای عضویت</div><div class="membership-ladder">'+ladderHtml+'</div>'+
-  '<div class="membership-spendable"><span>اعتبار قابل‌خرج</span><b>'+fa(spendable)+' امتیاز</b></div></section></div></details>'+
+  '<div class="membership-spendable"><span>اعتبار قابل‌خرج</span><b>'+fa(spendable)+' امتیاز</b></div></section>'+
   '<details class="account-accordion card"><summary class="account-accordion-summary"><span>مشخصات و تنظیمات حساب</span><small>ویرایش اطلاعات و رمز عبور</small></summary><div class="account-accordion-content"><button class="btn o" onclick="editProfile()">ویرایش مشخصات و تنظیمات حساب</button></div></details>'+
   '<details class="account-accordion card"><summary class="account-accordion-summary"><span>اعلان‌ها و دستگاه‌ها</span><small>مدیریت اعلان گوشی و مرورگر</small></summary><div class="account-accordion-content"><div class="card"><h3>اعلان روی گوشی</h3><p class="sub">با فعال‌سازی این گزینه، اعلان‌های مهم سیمرغ حتی هنگام بسته‌بودن صفحه سایت روی دستگاه شما نمایش داده می‌شوند. اجازه اعلان را در پنجره مرورگر تأیید کنید.</p><div class="row" style="flex-wrap:wrap"><button class="btn s" type="button" onclick="enablePushNotifications()">فعال‌سازی اعلان گوشی</button><button class="btn o s" type="button" onclick="disablePushNotifications()">غیرفعال‌سازی این دستگاه</button></div><small id="pushDeviceStatus" class="sub">وضعیت دستگاه پس از بررسی مرورگر مشخص می‌شود.</small><p class="sub" style="margin-top:6px">در صورت فعال نشدن اعلان لطفا راهنمای اتصال اعلان را بخوانید.</p></div></div></details>'+
   '<button class="menu" onclick="go(\'mine\')">'+ic("receipt")+'<span>سوابق و درخواست‌های من</span>‹</button><button class="menu" onclick="go(\'notifs\')">'+ic("bell")+'<span>اعلان‌ها</span>‹</button>'+
