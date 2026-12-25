@@ -602,7 +602,7 @@ function boot(){
   $('nav').innerHTML=N.map(([k,i,t])=>`<button data-k="${k}" onclick="${k==='more'?'toggleMoreMenu()':"go('"+k+"')"}">${k==='more'?'⋯':ic(i)}<span>${t}</span></button>`).join('');
   go('home');refreshBadges();
 }
-const TITLES={contact:'ارتباط با مدیران',home:'سیمرغ',cafe:'کافه و خوراکی',library:'بخش کتاب',events:'رویدادها',forum:'تالار گفت‌وگو',art:'فروشگاه سیمرغ',cart:'سبد خرید',account:'حساب کاربری',notifs:'اعلان‌ها',mine:'درخواست‌های من',admin:'پنل مدیریت'};
+const TITLES={contact:'ارتباط با مدیران',home:'سیمرغ',cafe:'کافه و خوراکی',library:'بخش کتاب',events:'رویدادها',forum:'محفل گفت‌وگو',art:'فروشگاه سیمرغ',cart:'سبد خرید',account:'حساب کاربری',notifs:'اعلان‌ها',mine:'درخواست‌های من',admin:'پنل مدیریت'};
 async function go(p,arg,force=false){
   if(!U&&['cart','mine','notifs','admin'].includes(p)){go('account');return;}
   if(helpOpen)closeM();
@@ -678,7 +678,7 @@ const list=(a,empty)=>a.length?a:`<div class="empty">${empty}</div>`;
 /* ---------- صفحه‌ها ---------- */
 const R={
 home(){
-  const S=[['cafe','cafe','کافه و خوراکی'],['events','events','رویدادها'],['forum','forum','تالار گفت‌وگو'],['library','library','بخش کتاب'],['art','store','فروشگاه سیمرغ'],['contact','contact','ارتباط با مدیران']];
+  const S=[['cafe','cafe','کافه و خوراکی'],['events','events','رویدادها'],['forum','forum','محفل گفت‌وگو'],['library','library','بخش کتاب'],['art','store','فروشگاه سیمرغ'],['contact','contact','ارتباط با مدیران']];
   const seg=S.map(([k,i,t],n)=>{const a=n*2*Math.PI/S.length-Math.PI/2;
     return `<button class="seg" style="left:${50-37*Math.cos(a)}%;top:${50+37*Math.sin(a)}%" onclick="${k==='request'?"go('library','request')":`go('${k}')`}">${ic(i)}${t}</button>`}).join('');
   $('main').innerHTML=`<div class="brand"><img class="lg" src="img/logo-512.png" alt=""><div class="name">سیمرغ</div><p>فرهنگ، هنر، کتاب و تجربه</p></div>
