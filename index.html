@@ -1687,9 +1687,11 @@ async function toggleForumTopicStatus(id,status){
  if(error)return toast(error.message);
  toast(next==='inactive'?'گپ غیرفعال شد':'گپ فعال شد');go('forum');
 }
+function parseForumNumbers(v){return (v||'').split(',').map(x=>Number(x.trim())).filter(x=>Number.isInteger(x)&&x>0)}
+function parseForumIds(v){return (v||'').split(',').map(x=>x.trim()).filter(Boolean)}
 function newForumTopic(discussionId){
  if(!requireLogin())return;
- openM('<h3 style="color:var(--gold2)">ایجاد گپ جدید</h3><label>عنوان گپ</label><input id="forumTitle" maxlength="200"><label>متن</label><textarea id="forumBody" rows="5"></textarea><label>سطح مشاهده</label><select id="forumAccessMode"><option value="inherit">مطابق دسترسی گفتار</option><option value="public">همه اعضای مجاز</option><option value="managers">مدیران</option></select><label><input id="forumReplyEnabled" type="checkbox" checked> امکان پاسخ‌دادن فعال باشد</label><label>چه کسانی بتوانند پاسخ دهند؟</label><select id="forumReplyMode"><option value="inherit">مطابق دسترسی گفتار</option><option value="public">همه اعضای مجاز</option><option value="managers">مدیران</option><option value="disabled">غیرفعال</option></select><label>تصاویر (اختیاری)</label><input id="forumFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple><button class="btn" onclick="submitForumTopic(\''+discussionId+'\')">انتشار گپ</button><button class="btn o" onclick="closeM()">انصراف</button>');
+ openM('<h3 style="color:var(--gold2)">ایجاد گپ جدید</h3><label>عنوان گپ</label><input id="forumTitle" maxlength="200"><label>متن</label><textarea id="forumBody" rows="5"></textarea><label>سطح مشاهده</label><select id="forumAccessMode"><option value="inherit">مطابق دسترسی گفتار</option><option value="public">همه اعضای مجاز</option><option value="managers">مدیران</option><option value="levels">رده‌های مشخص</option><option value="users">افراد منتخب</option></select><label>شناسه رده‌های مجاز برای مشاهده (با کاما)</label><input id="forumAccessLevels" placeholder="مثلاً 2,3"><label>شناسه کاربران مجاز برای مشاهده (UUID با کاما)</label><input id="forumAccessUsers"><label><input id="forumReplyEnabled" type="checkbox" checked> امکان پاسخ‌دادن فعال باشد</label><label>چه کسانی بتوانند پاسخ دهند؟</label><select id="forumReplyMode"><option value="inherit">مطابق دسترسی گفتار</option><option value="public">همه اعضای مجاز</option><option value="managers">مدیران</option><option value="levels">رده‌های مشخص</option><option value="users">افراد منتخب</option><option value="disabled">غیرفعال</option></select><label>شناسه رده‌های مجاز برای پاسخ (با کاما)</label><input id="forumReplyLevels"><label>شناسه کاربران مجاز برای پاسخ (UUID با کاما)</label><input id="forumReplyUsers"><label>تصاویر (اختیاری)</label><input id="forumFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple><button class="btn" onclick="submitForumTopic(\''+discussionId+'\')">انتشار گپ</button><button class="btn o" onclick="closeM()">انصراف</button>');
 }
 async function submitForumTopic(discussionId){
  if(!requireLogin())return;
@@ -1698,9 +1700,9 @@ async function submitForumTopic(discussionId){
  if(files.length>5)return toast('حداکثر ۵ تصویر مجاز است');
  const {data:topicId,error}=await sb.rpc('forum_create_discussion_topic',{
   p_discussion_id:discussionId,p_title:title,p_body:body,
-  p_access_mode:$('forumAccessMode').value,p_allowed_level_ids:[],p_allowed_user_ids:[],
+  p_access_mode:$('forumAccessMode').value,p_allowed_level_ids:parseForumNumbers($('forumAccessLevels').value),p_allowed_user_ids:parseForumIds($('forumAccessUsers').value),
   p_reply_enabled:$('forumReplyEnabled').checked,p_reply_mode:$('forumReplyMode').value,
-  p_reply_level_ids:[],p_reply_user_ids:[]
+  p_reply_level_ids:parseForumNumbers($('forumReplyLevels').value),p_reply_user_ids:parseForumIds($('forumReplyUsers').value)
  });
  if(error)return toast(error.message);
  for(const file of files){
