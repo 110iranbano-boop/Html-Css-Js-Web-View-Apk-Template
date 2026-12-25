@@ -657,8 +657,6 @@ begin
  delete from public.forum_comments where topic_id=p_topic_id;
  delete from public.forum_topic_images where topic_id=p_topic_id;
  delete from public.forum_topics where id=p_topic_id;
- insert into public.forum_audit_log(actor_id,action,object_type,object_id)
- values(auth.uid(),'deleted','topic',p_topic_id);
  return true;
 end;
 $$;
