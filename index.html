@@ -889,7 +889,7 @@ async forum(){
     U?sb.from('forum_staff_assignments').select('staff_role,permissions,scope_type,scope_id').eq('user_id',U.id):Promise.resolve({data:[]})
   ]);
   if(topicsRes.error){$('main').innerHTML=crumbs+'<div class="empty">دریافت گپ‌ها ناموفق بود: '+esc(topicsRes.error.message)+'</div>';return;}
-  const topics=topicsRes.data||[],ids=topics.map(t=>t.user_id),topicIds=topics.map(t=>t.id);
+  const topics=topicsRes.data||[],ids=topics.map(t=>t.user_id),topicIds=topics.map(t=>t.id);cache.forumTopics=topics;
   const [authors,images,counts]=await Promise.all([
     ids.length?sb.from('forum_public_profiles').select('*').in('id',ids):Promise.resolve({data:[]}),
     topicIds.length?sb.from('forum_topic_images').select('*').in('topic_id',topicIds).order('sort_order'):Promise.resolve({data:[]}),
@@ -904,7 +904,7 @@ async forum(){
     const a=amap[t.user_id]||{},picRows=(images.data||[]).filter(x=>x.topic_id===t.id);
     const pics=picRows.map(x=>'<img src="'+esc(sb.storage.from('forum-images').getPublicUrl(x.storage_path).data.publicUrl)+'" alt="'+esc(x.alt_text||'تصویر گپ')+'" loading="lazy">').join('');
     cache['topicComments_'+t.id]={items:[],offset:0,hasMore:true,loaded:false};
-    return '<article class="card"><div class="row">'+(a.avatar_url?'<img src="'+esc(a.avatar_url)+'" style="width:34px;height:34px;border-radius:50%;object-fit:cover">':'<span>👤</span>')+'<b>'+esc(a.display_name||'عضو سیمرغ')+'</b><small>'+when(t.created_at)+'</small>'+(t.is_featured?'<span class="badge">برگزیده</span>':'')+'</div><h3 class="topic-title">'+esc(t.title)+'</h3><p style="white-space:pre-wrap">'+esc(t.body)+'</p>'+(pics?'<div class="forum-images '+(picRows.length===1?'one':'multi')+'">'+pics+'</div>':'')+'<div class="topic-comments"><small class="sub" style="display:inline-block;margin-left:8px">'+fa(countMap[t.id]||0)+' پاسخ</small><button class="btn o s" id="topicToggle_'+t.id+'" onclick="toggleTopicComments(\''+t.id+'\')">نمایش پاسخ‌ها</button><div id="topicComments_'+t.id+'" class="hidden"><div id="topicCommentList_'+t.id+'"></div><button class="btn o s hidden" id="topicMore_'+t.id+'" onclick="loadMoreTopicComments(\''+t.id+'\')">نمایش پاسخ‌های بیشتر</button></div>'+(U?'<button class="btn o s" onclick="replyForum(\''+t.id+'\',null)">ثبت پاسخ</button>':'')+'</div>'+(canModerate?'<div class="row"><button class="btn r s" onclick="toggleForumTopicStatus(\''+t.id+'\',\'inactive\')">غیرفعال‌سازی گپ</button><button class="btn o s" onclick="toggleForumTopicVisibility(\''+t.id+'\','+(!t.is_visible)+')">'+(t.is_visible?'مخفی‌کردن':'نمایش گپ')+'</button></div>':'')+'</article>';
+    return '<article class="card"><div class="row">'+(a.avatar_url?'<img src="'+esc(a.avatar_url)+'" style="width:34px;height:34px;border-radius:50%;object-fit:cover">':'<span>👤</span>')+'<b>'+esc(a.display_name||'عضو سیمرغ')+'</b><small>'+when(t.created_at)+'</small>'+(t.is_featured?'<span class="badge">برگزیده</span>':'')+'</div><h3 class="topic-title">'+esc(t.title)+'</h3><p style="white-space:pre-wrap">'+esc(t.body)+'</p>'+(pics?'<div class="forum-images '+(picRows.length===1?'one':'multi')+'">'+pics+'</div>':'')+'<div class="topic-comments"><small class="sub" style="display:inline-block;margin-left:8px">'+fa(countMap[t.id]||0)+' پاسخ</small><button class="btn o s" id="topicToggle_'+t.id+'" onclick="toggleTopicComments(\''+t.id+'\')">نمایش پاسخ‌ها</button><div id="topicComments_'+t.id+'" class="hidden"><div id="topicCommentList_'+t.id+'"></div><button class="btn o s hidden" id="topicMore_'+t.id+'" onclick="loadMoreTopicComments(\''+t.id+'\')">نمایش پاسخ‌های بیشتر</button></div>'+(U?'<button class="btn o s" onclick="replyForum(\''+t.id+'\',null)">ثبت پاسخ</button>':'')+(U&&t.user_id===U.id?'<button class="btn o s" onclick="editForumTopic(\''+t.id+'\')">ویرایش گپ</button>':'')+(U&&(U.is_super_admin||(U.permissions||[]).includes('forum.manage'))?'<button class="btn r s" onclick="deleteForumTopic(\''+t.id+'\')">حذف کامل گپ</button>':'')+'</div>'+(canModerate?'<div class="row"><button class="btn r s" onclick="toggleForumTopicStatus(\''+t.id+'\',\'inactive\')">غیرفعال‌سازی گپ</button><button class="btn o s" onclick="toggleForumTopicVisibility(\''+t.id+'\','+(!t.is_visible)+')">'+(t.is_visible?'مخفی‌کردن':'نمایش گپ')+'</button></div>':'')+'</article>';
   }).join('');
   $('main').innerHTML=crumbs+'<h2 class="admin-heading">'+esc(discussion.title)+'</h2><p class="sub">'+esc(discussion.description||'')+'</p>'+(canCreate?'<button class="btn" onclick="newForumTopic(\''+discussion.id+'\')">+ ایجاد گپ</button>':!U?'<div class="card"><p>برای مشارکت در محفل گفت‌وگو وارد حساب کاربری شوید.</p><button class="btn o" onclick="requireLogin()">ورود یا ثبت‌نام</button></div>':'<p class="sub">برای ایجاد گپ در این گفتار مجوز لازم است.</p>')+(cards||'<div class="empty">هنوز گپی در این گفتار ثبت نشده است.</div>');
 },
@@ -1138,7 +1138,7 @@ async function renderForumCommentRows(topicId,rows){
  const ids=[...new Set(rows.map(x=>x.user_id))];
  const {data:authors=[]}=ids.length?await sb.from('forum_public_profiles').select('*').in('id',ids):{data:[]};
  const cmap=cache.forumCommentAuthors||{};for(const x of authors)cmap[x.id]=x;cache.forumCommentAuthors=cmap;
- return rows.map(c=>{const a=cmap[c.user_id]||{};return `<div class="card" style="margin:8px 0;padding:10px"><div class="row">${a.avatar_url?'<img src="'+esc(a.avatar_url)+'" style="width:28px;height:28px;border-radius:50%;object-fit:cover">':'<span>👤</span>'}<b>${esc(a.display_name||'عضو سیمرغ')}</b><small>${when(c.created_at)}</small></div><p>${esc(c.body)}</p><button class="btn o s" onclick="toggleForumReplies('${c.id}')">نمایش پاسخ‌ها</button><div id="replies_${c.id}" class="comment-replies hidden"></div>${U?'<button class="btn o s" onclick="replyForum(\''+topicId+'\',\''+c.id+'\')">پاسخ به دیدگاه</button>':''}</div>`;}).join('');
+ return rows.map(c=>{const a=cmap[c.user_id]||{};return `<div class="card" style="margin:8px 0;padding:10px"><div class="row">${a.avatar_url?'<img src="'+esc(a.avatar_url)+'" style="width:28px;height:28px;border-radius:50%;object-fit:cover">':'<span>👤</span>'}<b>${esc(a.display_name||'عضو سیمرغ')}</b><small>${when(c.created_at)}</small></div><p>${esc(c.body)}</p><button class="btn o s" onclick="toggleForumReplies('${c.id}')">نمایش پاسخ‌ها</button><div id="replies_${c.id}" class="comment-replies hidden"></div>${U?'<button class="btn o s" onclick="replyForum(\''+topicId+'\',\''+c.id+'\')">پاسخ به دیدگاه</button>':''}${U&&(c.user_id===U.id||U.is_super_admin||(U.permissions||[]).includes('forum.moderate'))?'<button class="btn r s" onclick="deleteForumComment(\''+c.id+'\')">حذف پاسخ</button>':''}</div>`;}).join('');
 }
 async function toggleTopicComments(topicId){
  const box=$('topicComments_'+topicId),btn=$('topicToggle_'+topicId);if(!box)return;
@@ -1165,7 +1165,7 @@ async function toggleForumReplies(commentId){
  const box=$('replies_'+commentId);if(!box)return;
  if(!box.dataset.loaded){const {data,error}=await sb.from('forum_comments').select('*').eq('parent_id',commentId).eq('status','published').order('created_at',{ascending:true}).limit(100);if(error)return toast('دریافت پاسخ‌ها ناموفق بود');
  const rows=data||[],ids=[...new Set(rows.map(x=>x.user_id))],{data:authors=[]}=ids.length?await sb.from('forum_public_profiles').select('*').in('id',ids):{data:[]};const map=Object.fromEntries(authors.map(x=>[x.id,x]));
- box.innerHTML=rows.map(c=>'<div class="card" style="margin:6px 0;padding:8px"><b>'+esc(map[c.user_id]?.display_name||'عضو سیمرغ')+'</b><p>'+esc(c.body)+'</p><small>'+when(c.created_at)+'</small></div>').join('')||'<p class="sub">پاسخی ثبت نشده است.</p>';box.dataset.loaded='1';}
+ box.innerHTML=rows.map(c=>'<div class="card" style="margin:6px 0;padding:8px"><b>'+esc(map[c.user_id]?.display_name||'عضو سیمرغ')+'</b><p>'+esc(c.body)+'</p><small>'+when(c.created_at)+'</small>'+(U&&(c.user_id===U.id||U.is_super_admin||(U.permissions||[]).includes('forum.moderate'))?'<button class="btn r s" onclick="deleteForumComment(\''+c.id+'\')">حذف پاسخ</button>':'')+'</div>').join('')||'<p class="sub">پاسخی ثبت نشده است.</p>';box.dataset.loaded='1';}
  box.classList.toggle('hidden');
 }
 
@@ -1712,6 +1712,28 @@ async function submitForumTopic(discussionId){
   if(!up.error){const ins=await sb.from('forum_topic_images').insert({topic_id:topicId,storage_path:path,alt_text:file.name});if(ins.error)console.error(ins.error)}
  }
  closeM();toast('گپ منتشر شد');go('forum');
+}
+function editForumTopic(id){
+ const t=(cache.forumTopics||[]).find(x=>x.id===id);
+ if(!t)return toast('اطلاعات گپ در دسترس نیست');
+ openM('<h3>ویرایش گپ</h3><label>عنوان</label><input id="editForumTitle" value="'+esc(t.title)+'"><label>متن</label><textarea id="editForumBody" rows="5">'+esc(t.body)+'</textarea><button class="btn" onclick="saveForumTopicEdit(\''+id+'\')">ذخیره تغییرات</button><button class="btn o" onclick="closeM()">انصراف</button>');
+}
+async function saveForumTopicEdit(id){
+ const title=$('editForumTitle').value.trim(),body=$('editForumBody').value.trim();
+ if(title.length<3||!body)return toast('عنوان و متن را کامل کنید');
+ const {error}=await sb.from('forum_topics').update({title,body,updated_at:new Date().toISOString()}).eq('id',id);
+ if(error)return toast(error.message);closeM();toast('گپ ویرایش شد');go('forum');
+}
+async function deleteForumTopic(id){
+ if(!U?.is_super_admin&&!((U?.permissions||[]).includes('forum.manage')))return toast('فقط مدیر ارشد مجاز به حذف کامل گپ است');
+ if(!confirm('گپ و تمام پاسخ‌ها و تصاویر وابسته حذف شوند؟ این عملیات قابل بازگشت نیست.'))return;
+ const {error}=await sb.from('forum_topics').delete().eq('id',id);
+ if(error)return toast(error.message);toast('گپ حذف شد');go('forum');
+}
+async function deleteForumComment(id){
+ if(!confirm('این پاسخ حذف شود؟'))return;
+ const {error}=await sb.from('forum_comments').delete().eq('id',id);
+ if(error)return toast(error.message);toast('پاسخ حذف شد');go('forum');
 }
 function replyForum(topicId,parentId){if(!requireLogin())return;openM('<h3 style="color:var(--gold2)">ثبت نظر</h3><textarea id="forumComment" rows="4" placeholder="متن دیدگاه"></textarea><button class="btn" onclick="submitForumComment(\''+topicId+'\', '+(parentId?"\'"+parentId+"\'":"null")+')">ارسال</button><button class="btn o" onclick="closeM()">انصراف</button>')}
 async function submitForumComment(topicId,parentId){if(!requireLogin())return;const body=$("forumComment").value.trim();if(!body)return toast("متن دیدگاه را وارد کنید");const {error}=await sb.from("forum_comments").insert({topic_id:topicId,user_id:U.id,parent_id:parentId,body});if(error)return toast(error.message);closeM();toast("دیدگاه ثبت شد");go("forum")}
