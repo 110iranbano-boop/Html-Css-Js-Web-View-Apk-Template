@@ -398,7 +398,7 @@ returns boolean language sql stable security definer set search_path=public as $
       and public.forum_user_matches(d.access_mode,d.allowed_level_ids,d.allowed_user_ids)
       and (t.access_mode='inherit' or public.forum_user_matches(t.access_mode,t.allowed_level_ids,t.allowed_user_ids)))
     or public.forum_user_assigned_to_node('topic',p_id)
-    or (exists(select 1 from public.forum_topics t where t.id=p_id and t.status in ('published','locked'))
+    or (exists(select 1 from public.forum_topics t where t.id=p_id)
         and (public.is_super_admin() or has_permission('forum.moderate','view')));
 $$;
 
@@ -463,6 +463,7 @@ using (public.forum_can_view_topic(topic_id) or has_permission('forum.manage','v
   or public.forum_has_staff_permission('manage_topics','topic',topic_id));
 
 -- Moderators may deactivate/reactivate, but cannot delete topics.
+drop policy if exists forum_topics_admin_delete on public.forum_topics;
 drop policy if exists "forum topics moderators delete" on public.forum_topics;
 drop policy if exists "forum topics moderators update" on public.forum_topics;
 create policy forum_topics_staff_update on public.forum_topics
@@ -721,7 +722,7 @@ for each row execute function public.guard_forum_discussion_update();
 create or replace function public.forum_delete_topic(p_topic_id uuid)
 returns boolean language plpgsql security definer set search_path=public as $$
 begin
- if not (public.is_super_admin() or has_permission('forum.manage','delete')) then
+ if not public.is_super_admin() then
    raise exception 'فقط مدیر ارشد مجاز به حذف کامل گپ است';
  end if;
  if not exists(select 1 from public.forum_topics where id=p_topic_id) then return false; end if;
