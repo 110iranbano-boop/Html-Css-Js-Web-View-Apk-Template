@@ -152,6 +152,9 @@ from (values
  ('sections','forum','محفل گفت‌وگو','موضوعات مرتبط با انجمن',60),
  ('sections','account','حساب کاربری','موضوعات مرتبط با حساب اعضا',70),
  ('sections','contact','ارتباط با مدیران','موضوعات مرتبط با ارتباط با مدیران',80),
+ ('sections','cart','سبد خرید','موضوعات مرتبط با سبد خرید',90),
+ ('sections','mine','درخواست‌های من','موضوعات مرتبط با درخواست‌های اعضا',100),
+ ('sections','notifs','اعلان‌ها','موضوعات مرتبط با اعلان‌ها',110),
  ('library','weekly-meetup','دورهمی هفتگی','جلسات و گفت‌وگوهای هفتگی کتاب',10),
  ('library','reviews','نقد و بررسی کتب','نقد و بررسی و تبادل نظر درباره کتاب‌ها',20),
  ('library','literature','ادبیات','شعر، داستان و ادبیات',30),
@@ -406,15 +409,12 @@ begin
        or new.access_mode is distinct from old.access_mode
        or new.allowed_level_ids is distinct from old.allowed_level_ids
        or new.allowed_user_ids is distinct from old.allowed_user_ids
-       or new.reply_enabled is distinct from old.reply_enabled
-       or new.reply_mode is distinct from old.reply_mode
-       or new.reply_level_ids is distinct from old.reply_level_ids
-       or new.reply_user_ids is distinct from old.reply_user_ids
        or new.is_featured is distinct from old.is_featured then
       raise exception 'نویسنده فقط می‌تواند عنوان و متن گپ خود را ویرایش کند';
     end if;
-  elsif has_permission('forum.moderate','update')
-     or public.forum_has_staff_permission('manage_topics','topic',old.id) then
+  elsif not public.is_super_admin() and not has_permission('forum.manage','update')
+     and (has_permission('forum.moderate','update')
+       or public.forum_has_staff_permission('manage_topics','topic',old.id)) then
     if new.user_id is distinct from old.user_id or new.title is distinct from old.title
        or new.body is distinct from old.body or new.discussion_id is distinct from old.discussion_id
        or new.is_featured is distinct from old.is_featured then
