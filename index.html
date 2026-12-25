@@ -200,6 +200,15 @@ body{transition:background-image .15s ease}
 .admin-user-row small{direction:ltr;color:#68736c;font-size:12px}
 .admin-user-row b{font-size:11px;color:#956323;white-space:nowrap}
 .admin-user-detail{margin:8px 0 14px!important}
+.admin-notification-user{display:flex;align-items:center;gap:10px;padding:11px 5px;border-top:1px solid #ead9bb;color:#21433d;cursor:pointer}
+.admin-notification-user input{width:18px;height:18px;accent-color:#17665d;flex:0 0 auto}
+.admin-notification-user span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.admin-notification-user b{font-size:14px}
+.admin-notification-user small{font-size:11px;color:#68736c;overflow-wrap:anywhere}
+.admin-notification-group{margin:8px 0}
+#adminNotifGroups{margin-top:10px}
+#adminNotifSelectedCount{color:#17665d;font-size:13px;white-space:nowrap}
+#adminNotifBody{min-height:110px;resize:vertical}
 
 /* Member account refresh: compact membership card, vertical level ladder and closed accordions */
 .membership-card{padding:16px 17px 14px!important;background:linear-gradient(145deg,#164d49,#092e32)!important;border:1px solid #c9a45f!important;border-radius:19px!important;color:#fff4dc!important;box-shadow:0 8px 22px #123b3520}
@@ -295,7 +304,7 @@ body{transition:background-image .15s ease}
 const CFG=window.APP_CONFIG||{},API=(String(CFG.API_BASE||'').trim().replace(/\/+$/,''))||location.origin+'/api';
 const $=id=>document.getElementById(id);
 const ic=n=>`<img src="img/icons/${n}.svg" alt="">`;
-let U=null,page='home',cart=[],libTab='sale',cache={},admTab='',admGroup='';
+let U=null,page='home',cart=[],libTab='sale',cache={},admTab='',admGroup='',adminNotificationUsers=[],adminNotificationSelected=new Set();
 const isGuest=()=>!U;
 function requireLogin(){if(U)return true;toast('برای استفاده از این امکان ابتدا وارد حساب کاربری شوید');go('account');return false;}
 const PAGE_BG={home:'img/bg-home.jpg.webp',auth:'img/bg-home.jpg.webp',cafe:'img/bg-cafe.jpg.webp',library:'img/bg-library.jpg.webp',art:'img/bg-page.jpg.webp',account:'img/profile-bg.png',profile:'img/profile-bg.png',events:'img/events-bg.png',forum:'img/hall-bg.png'};
@@ -489,8 +498,8 @@ function saveCart(){if(!U)return;localStorage.setItem('cart_'+U.id,JSON.stringif
 async function refreshBadges(){
   if(!U){$('cb').classList.add('hidden');$('nb').classList.add('hidden');return;}
   const n=cart.reduce((s,i)=>s+i.qty,0);$('cb').textContent=fa(n);$('cb').classList.toggle('hidden',!n);
-  const [{ok,d},contactUnread]=await Promise.all([api('/notifications'),sb.from('contact_notifications').select('id',{count:'exact',head:true}).eq('user_id',U.id).eq('is_read',false)]);
-  const u=(ok?d.filter(x=>!x.is_read).length:0)+(contactUnread.count||0);
+  const [{ok,d},contactUnread,adminUnread]=await Promise.all([api('/notifications'),sb.from('contact_notifications').select('id',{count:'exact',head:true}).eq('user_id',U.id).eq('is_read',false),sb.from('admin_notifications').select('id',{count:'exact',head:true}).eq('user_id',U.id).eq('is_read',false)]);
+  const u=(ok?d.filter(x=>!x.is_read).length:0)+(contactUnread.count||0)+(adminUnread.count||0);
   $('nb').textContent=fa(u);$('nb').classList.toggle('hidden',!u);
 }
 const img=(u,i)=>u?`<img src="${esc(u)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=ph>${i}</div>'">`:`<div class="ph">${i}</div>`;
@@ -709,7 +718,7 @@ async contact(){await renderContactPage();},
     {id:'store',title:'مدیریت فروشگاه',desc:'محصولات، دسته‌بندی‌ها و درخواست‌های خرید',icon:'🛍️',items:[['art','محصولات فروشگاه',can('store.manage')],['storeCats','دسته‌بندی‌های فروشگاه',can('store.manage')],['purchase','درخواست‌های خرید',can('store.manage')||can('library.manage')]]},
     {id:'events',title:'مدیریت رویدادها',desc:'رویدادها و ثبت‌نام شرکت‌کنندگان',icon:'📅',items:[['events','رویدادها و ثبت‌نام‌ها',can('events.manage')]]},
     {id:'forum',title:'مدیریت تالار',desc:'امتیاز و خدمات تالار گفت‌وگو',icon:'💬',items:[]},
-     {id:'users',title:'مدیریت کاربران',desc:'سطح کاربری، نقش مدیریتی و تعیین دسترسی‌ها',icon:'👥',items:[['access','کاربران، سطوح و دسترسی‌ها',!!U.is_super_admin]]},
+     {id:'users',title:'مدیریت کاربران',desc:'سطح کاربری، نقش مدیریتی و تعیین دسترسی‌ها',icon:'👥',items:[['access','کاربران، سطوح و دسترسی‌ها',!!U.is_super_admin],['sendNotifications','ارسال اعلان به کاربران',!!U.is_super_admin]]},
      {id:'contact',title:'ارتباط با مدیران',desc:'صندوق پرونده‌ها و تعیین مسئول ارجاع',icon:'📨',items:[['contactInbox','صندوق درخواست‌ها',U.is_super_admin||U.role==='admin'],['contactRouting','تعیین مسئول ارجاع',!!U.is_super_admin]]},
     
   ].map(g=>{
@@ -727,7 +736,8 @@ async contact(){await renderContactPage();},
   if(!admTab||!currentItem){$('main').innerHTML='<button class="admin-back" onclick="admGroup=\'\';admTab=\'\';go(\'admin\')">← بازگشت به پنل مدیریت</button><h2 class="admin-heading">'+currentGroup.icon+' '+currentGroup.title+'</h2><p class="sub admin-intro">یکی از بخش‌های زیر را انتخاب کنید.</p><div class="admin-subsections">'+currentGroup.items.map(([k,t])=>'<button class="admin-sub-card" onclick="admTab=\''+k+'\';go(\'admin\')"><strong>'+t+'</strong><span>ورود به بخش ←</span></button>').join('')+'</div>';return;}
   const head='<div class="admin-section-head"><button class="admin-back" onclick="admTab=\'\';go(\'admin\')">← بازگشت به '+currentGroup.title+'</button><strong>'+currentItem[1]+'</strong><button class="admin-back" onclick="admGroup=\'\';admTab=\'\';go(\'admin\')">همه بخش‌ها</button></div>';
   let body='';
-  if(admTab==='contactInbox'){body=await renderContactInbox();}
+  if(admTab==='sendNotifications'){body=await renderAdminNotificationComposer();}
+  else if(admTab==='contactInbox'){body=await renderContactInbox();}
     else if(admTab==='contactRouting'){body=await renderContactRouting();}
     else if(admTab==='moduleLoyalty'){body=await renderModuleLoyaltyAdmin(moduleKeyForAdminGroup(admGroup));}
    else if(admTab==='guides'){const guideKey=({library:'library',loans:'loans',forum:'forum',events:'events',cafe:'cafe',store:'store',users:'account'})[admGroup];body=await renderSectionGuideAdmin(guideKey);}
