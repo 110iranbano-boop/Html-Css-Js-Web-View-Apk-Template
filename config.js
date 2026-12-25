@@ -2,5 +2,5 @@
 window.APP_CONFIG = {
   SUPABASE_URL: "https://yxjmynfhzhtzjpmajhvy.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_x2TVDIJUpwAxyCF37GnuRg_Pz4dpsZt",
-  VAPID_PUBLIC_KEY: "BAcSDptUN7YiOEKcgLAKfzh-KsBwNVnA2iCZrqGNvCo6L1MgK22Zw9E8djK6mii0yOjWWjOt853PWuzglcjuLrE"
+  VAPID_PUBLIC_KEY: "BJQSonSGbX7sNJ1Q5q6cs-3lMippoHGB-0AAO37JQw2CDMN5eFVjX_4p4Hg9FZi0xjspxV75NtnqVvFrwN5gGBk"
 };
