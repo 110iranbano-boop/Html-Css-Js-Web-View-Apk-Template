@@ -1617,10 +1617,10 @@ async function renderForumRequestsAdmin(){
   sb.from('forum_topics').select('id,title,discussion_id,created_at').eq('is_active',false).order('updated_at',{ascending:false}).limit(100),
   sb.from('forum_topics').select('id,title,discussion_id').in('status',['published','locked']).eq('is_active',true).order('created_at',{ascending:false}).limit(100),
   sb.from('forum_reports').select('*').order('created_at',{ascending:false}).limit(100),
-  sb.from('forum_staff_assignments').select('staff_role,scope_type,scope_id,permissions').eq('user_id',U.id)
+  root?sb.from('forum_staff_assignments').select('id,user_id,staff_role,scope_type,scope_id,permissions').order('created_at',{ascending:false}).limit(200):sb.from('forum_staff_assignments').select('id,user_id,staff_role,scope_type,scope_id,permissions').eq('user_id',U.id)
  ]);
  if(req.error)return '<div class="empty">دریافت درخواست‌ها ناموفق بود: '+esc(req.error.message)+'</div>';
- const targetIds=[...new Set((req.data||[]).map(x=>x.target_user_id).filter(Boolean))];
+ const targetIds=[...new Set([...(req.data||[]).map(x=>x.target_user_id),...(root?(staffAssignments.data||[]).map(x=>x.user_id):[])].filter(Boolean))];
  const targetProfiles=root&&targetIds.length?await sb.from('profiles').select('id,display_name,username').in('id',targetIds):{data:[]};
  const targetMap=Object.fromEntries((targetProfiles.data||[]).map(x=>[x.id,x]));
  const staffRows=staffAssignments.data||[];
@@ -1649,9 +1649,27 @@ async function renderForumRequestsAdmin(){
   form='<div class="card"><h3>ثبت درخواست برای مدیر ارشد</h3><label>نوع درخواست</label><select id="forumReqType" onchange="document.getElementById(\'forumReqTargetWrap\').style.display=this.value===\'other\'?\'none\':\'block\'"><option value="assistant_moderator">اعطای مجوز دستیار ناظر</option><option value="writer">اعطای مجوز نویسنده</option><option value="other">سایر درخواست‌ها</option></select><div id="forumReqTargetWrap"><label>نام کاربری یا شماره تماس کاربر</label><input id="forumReqIdentifier" autocomplete="off" placeholder="نام کاربری یا شماره تماس"></div><label>محدوده فعالیت</label><select id="forumReqScope">'+scopeOptions+'</select><div id="forumReqPerms"><p class="sub">مجوزهای پیشنهادی دستیار ناظر</p>'+[['manage_topics','مدیریت و فعال/غیرفعال‌سازی گپ‌ها'],['manage_visibility','مدیریت نمایش گپ‌ها و گفتارها'],['manage_reply_permissions','مدیریت قابلیت پاسخ‌دادن'],['manage_discussions','مدیریت گفتارها'],['manage_halls','مدیریت تالارها'],['review_reports','بررسی گزارش‌ها'],['delete_replies','حذف پاسخ‌ها']].map(x=>'<label style="display:block"><input type="checkbox" name="forumReqPerm" value="'+x[0]+'"> '+x[1]+'</label>').join('')+'</div><label>شرح درخواست و وظایف</label><textarea id="forumReqDesc" rows="3"></textarea><button class="btn" onclick="submitForumManagerRequest()">ارسال درخواست</button></div>';
  }
  const rows=(req.data||[]).map(r=>'<div class="card"><div class="row"><b>'+({assistant_moderator:'دستیار ناظر',writer:'نویسنده',other:'سایر درخواست‌ها'}[r.request_type]||r.request_type)+'</b><span class="badge">'+({pending:'در انتظار بررسی',approved:'تأییدشده',rejected:'ردشده'}[r.status]||r.status)+'</span></div><p>شناسه درخواست: '+esc(r.id)+'</p><p>کاربر هدف: '+esc(targetMap[r.target_user_id]?.display_name||'—')+(targetMap[r.target_user_id]?.username?' · @'+esc(targetMap[r.target_user_id].username):'')+'</p><p>'+esc(r.description)+'</p><small>'+when(r.created_at)+'</small>'+(r.review_note?'<p>یادداشت مدیر: '+esc(r.review_note)+'</p>':'')+(root&&r.status==='pending'?'<label>مجوزهای نهایی دستیار (با کاما جدا کنید)</label><input id="forumReviewPerms_'+r.id+'" value="'+esc((r.requested_permissions||[]).join(','))+'"><label>یادداشت تصمیم</label><input id="forumReviewNote_'+r.id+'" placeholder="توضیح یا دلیل تصمیم"><button class="btn s" onclick="reviewForumManagerRequest(\''+r.id+'\',\'approved\')">تأیید و اعمال</button> <button class="btn r s" onclick="reviewForumManagerRequest(\''+r.id+'\',\'rejected\')">رد درخواست</button>':'')+'</div>').join('');
+ const nodeTitle=(type,id)=>type==='circle'?(circles.data||[]).find(x=>x.id===id)?.title:type==='hall'?(halls.data||[]).find(x=>x.id===id)?.title:type==='discussion'?(discussions.data||[]).find(x=>x.id===id)?.title:(topics.data||[]).find(x=>x.id===id)?.title||'محدوده حذف‌شده';
+ const staffRoleTitle=r=>({moderator:'ناظر',assistant_moderator:'دستیار ناظر',writer:'نویسنده'}[r]||r);
+ const managerStaffRows=root?(staffAssignments.data||[]).map(a=>'<div class="card"><b>'+esc(targetMap[a.user_id]?.display_name||a.user_id)+'</b> · '+staffRoleTitle(a.staff_role)+'<p>محدوده: '+esc(nodeTitle(a.scope_type,a.scope_id)||'—')+'</p><button class="btn r s" onclick="revokeForumStaffAssignment(\''+a.id+'\')">لغو این مجوز</button></div>').join(''):'';
+ const managerStaffForm=root?'<div class="card"><h3>تعیین ناظر برای محدوده</h3><label>نام کاربری یا شماره تماس</label><input id="forumModeratorIdentifier" autocomplete="off" placeholder="نام کاربری یا شماره تماس"><label>محدوده نظارت</label><select id="forumModeratorScope">'+scopeOptions+'</select><button class="btn" onclick="grantForumModeratorScope()">اعطای مجوز ناظر</button><p class="sub">ناظر فقط در محدوده انتخاب‌شده و زیرمجموعه‌های آن اختیار خواهد داشت.</p></div><h3 class="admin-heading">مجوزهای فعلی ناظران و دستیاران</h3>'+(managerStaffRows||'<div class="empty">مجوز فعالی ثبت نشده است.</div>'):'';
  const reportRows=(reports.data||[]).map(r=>'<div class="card"><div class="row"><b>گزارش '+(r.target_type==='topic'?'گپ':'پاسخ')+'</b><span class="badge">'+({pending:'در انتظار بررسی',reviewed:'بررسی‌شده',dismissed:'رد گزارش'}[r.status]||r.status)+'</span></div><p>'+esc(r.reason)+'</p><p>'+esc(r.details||'')+'</p><small>'+when(r.created_at)+'</small>'+(r.status==='pending'?'<label>یادداشت بررسی</label><input id="forumReportNote_'+r.id+'" placeholder="یادداشت مدیر یا ناظر"><button class="btn s" onclick="reviewForumReport(\''+r.id+'\',\'reviewed\')">ثبت بررسی</button> <button class="btn r s" onclick="reviewForumReport(\''+r.id+'\',\'dismissed\')">رد گزارش</button>':'')+'</div>').join('');
  const inactiveRows=(inactive.data||[]).map(t=>'<div class="card"><b>'+esc(t.title)+'</b><small>'+when(t.created_at)+'</small><button class="btn s" onclick="toggleForumTopicStatus(\''+t.id+'\',\'published\')">فعال‌سازی مجدد</button></div>').join('');
- return form+'<h3 class="admin-heading">'+(root?'درخواست‌های رسیده به مدیر ارشد':'درخواست‌های ثبت‌شده من')+'</h3>'+(rows||'<div class="empty">درخواستی ثبت نشده است.</div>')+'<h3 class="admin-heading">گپ‌های غیرفعال</h3>'+(inactiveRows||'<div class="empty">گپ غیرفعالی وجود ندارد.</div>')+'<h3 class="admin-heading">گزارش‌های محتوا</h3>'+(reportRows||'<div class="empty">گزارشی ثبت نشده است.</div>');
+ return form+managerStaffForm+'<h3 class="admin-heading">'+(root?'درخواست‌های رسیده به مدیر ارشد':'درخواست‌های ثبت‌شده من')+'</h3>'+(rows||'<div class="empty">درخواستی ثبت نشده است.</div>')+'<h3 class="admin-heading">گپ‌های غیرفعال</h3>'+(inactiveRows||'<div class="empty">گپ غیرفعالی وجود ندارد.</div>')+'<h3 class="admin-heading">گزارش‌های محتوا</h3>'+(reportRows||'<div class="empty">گزارشی ثبت نشده است.</div>');
+}
+async function grantForumModeratorScope(){
+ const identifier=$('forumModeratorIdentifier')?.value.trim()||'',scope=($('forumModeratorScope')?.value||'').split('|');
+ if(!identifier)return toast('نام کاربری یا شماره تماس را وارد کنید');
+ if(!scope[1])return toast('محدوده نظارت را انتخاب کنید');
+ const {error}=await sb.rpc('forum_grant_moderator_scope',{p_identifier:identifier,p_scope_type:scope[0],p_scope_id:scope[1]});
+ if(error)return toast(error.message);
+ toast('مجوز ناظر در محدوده انتخاب‌شده اعمال شد');go('admin');
+}
+async function revokeForumStaffAssignment(id){
+ if(!confirm('این مجوز از کاربر لغو شود؟'))return;
+ const {error}=await sb.rpc('forum_revoke_staff_assignment',{p_assignment_id:id});
+ if(error)return toast(error.message);
+ toast('مجوز لغو شد');go('admin');
 }
 async function reviewForumReport(id,status){const note=$('forumReportNote_'+id)?.value||null;const {error}=await sb.from('forum_reports').update({status,reviewed_by:U.id,review_note:note,reviewed_at:new Date().toISOString()}).eq('id',id);if(error)return toast(error.message);toast('وضعیت گزارش ثبت شد');go('admin');}
 async function submitForumManagerRequest(){
