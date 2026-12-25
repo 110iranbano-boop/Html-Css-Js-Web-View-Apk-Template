@@ -563,7 +563,7 @@ function boot(){
   $('auth').classList.add('hidden');$('app').classList.remove('hidden');
   $('userCard').innerHTML=U?((U.avatar_url?'<img src="'+esc(U.avatar_url)+'" alt="">':'<span style="font-size:20px">👤</span>')+'<span>'+esc(U.full_name||'حساب کاربری')+'</span>'+(U.is_suspended?'<i class="suspension-dot"></i>':'')):'<span style="font-size:18px">👤</span><span>مهمان · ورود</span>';
   $('notifsButton').classList.toggle('hidden',!U);$('cartButton').classList.toggle('hidden',!U);
-  const N=[['home','home','خانه'],['cafe','cafe','کافه'],['library','library','بخش کتاب'],['contact','message-circle','ارتباط با مدیران'],['more','more','بیشتر']];
+  const N=[['home','home','خانه'],['library','library','کتابخانه'],['cafe','cafe','کافه'],['art','art','فروشگاه'],['more','more','بیشتر']];
   $('nav').innerHTML=N.map(([k,i,t])=>`<button data-k="${k}" onclick="${k==='more'?'toggleMoreMenu()':"go('"+k+"')"}">${k==='more'?'⋯':k==='contact'?'💬':ic(i)}${t}</button>`).join('');
   go('home');refreshBadges();
 }
@@ -588,7 +588,7 @@ async function go(p,arg,force=false){
 }
 function toggleMoreMenu(){
  const old=$('moreMenu');if(old){old.remove();return;}
- const items=[['events','رویدادها'],['forum','تالار گفت‌وگو'],['art','فروشگاه سیمرغ'],['contact','ارتباط با مدیران'],['account','حساب کاربری']];
+ const items=[['events','رویدادها'],['forum','تالار گفت‌وگو'],['contact','ارتباط با مدیران'],['account','حساب کاربری']];
  if(U)items.push(['mine','درخواست‌های من'],['notifs','اعلان‌ها']);
  if(U?.role==='admin'||U?.is_super_admin)items.push(['admin','پنل مدیریت']);
  const box=document.createElement('div');box.id='moreMenu';box.className='more-menu';
@@ -693,11 +693,13 @@ async library(){
   const requestForm='<div class="card"><h3>درخواست تهیه کتاب</h3><p>اگر کتاب موردنظرتان در فهرست نیست، درخواست خرید آن را ثبت کنید.</p><label>عنوان کتاب</label><input id="rt" placeholder="عنوان کتاب"><label>نویسنده یا ناشر</label><input id="ra" placeholder="اختیاری"><label>توضیحات</label><textarea id="rd" rows="2"></textarea><button class="btn" onclick="sendBookReq()">ثبت درخواست خرید</button></div>';
   let body='';
   if(libTab==='sale'){
-    const rows=cache.bookRows.filter(x=>(x.type==='sale'||x.type==='both')&&(!cache.bookCat||x.category===cache.bookCat));
+    const bookSearch=String(cache.bookSearch||'').trim().toLocaleLowerCase();
+    const rows=cache.bookRows.filter(x=>(x.type==='sale'||x.type==='both')&&(!cache.bookCat||x.category===cache.bookCat)&&(!bookSearch||String(x.title||'').toLocaleLowerCase().includes(bookSearch)||String(x.author||'').toLocaleLowerCase().includes(bookSearch)));
     body=rows.map(x=>'<div class="card book-card">'+(x.image_url?'<img class="book-cover" src="'+esc(x.image_url)+'" alt="جلد '+esc(x.title)+'" loading="lazy">':'<div class="book-cover ph">📚</div>')+'<div style="flex:1"><h3>'+esc(x.title)+'</h3><p>'+esc(x.author||'')+'</p><p class="price">'+money(x.price)+'</p><button class="btn s" onclick="addCart(\'book\','+x.id+')">درخواست خرید</button><button class="btn o s" onclick="showBookDetails(\'sale\','+x.id+')">مشاهده جزئیات</button></div></div>').join('')||'<div class="empty">کتابی برای فروش ثبت نشده است</div>';
     body+=requestForm;
   } else if(libTab==='loan'){
-    const rows=cache.bookRows.filter(x=>(x.type==='loan'||x.type==='both')&&(!cache.bookCat||x.category===cache.bookCat));
+    const bookSearch=String(cache.bookSearch||'').trim().toLocaleLowerCase();
+    const rows=cache.bookRows.filter(x=>(x.type==='loan'||x.type==='both')&&(!cache.bookCat||x.category===cache.bookCat)&&(!bookSearch||String(x.title||'').toLocaleLowerCase().includes(bookSearch)||String(x.author||'').toLocaleLowerCase().includes(bookSearch)));
     body='<div class="sec">کتاب‌های امانی سیمرغ</div>'+rows.map(x=>'<div class="card book-card">'+(x.image_url?'<img class="book-cover" src="'+esc(x.image_url)+'" alt="جلد '+esc(x.title)+'" loading="lazy">':'<div class="book-cover ph">📚</div>')+'<div style="flex:1"><h3>'+esc(x.title)+'</h3><p>'+esc(x.author||'')+'</p><p>'+ (x.status==='available'?badge('موجود','ok'):badge('امانت داده شده','no'))+'</p>'+(x.status!=='available'?'' :pend.has(x.id)?badge('درخواست شما در حال بررسی است'):'<button class="btn s" onclick="reqLoan('+x.id+')">درخواست امانت</button>')+'<button class="btn o s" onclick="showBookDetails(\'loan\','+x.id+')">مشاهده جزئیات</button></div></div>').join('')||'<div class="empty">کتاب امانی سیمرغ ثبت نشده است</div>';
     body+='<div class="sec">کتاب‌های اعضا برای امانت</div>'+cache.memberLoanBooks.map(x=>'<div class="card book-card">'+(x.image_url?'<img class="book-cover" src="'+esc(x.image_url)+'" alt="جلد '+esc(x.title)+'" loading="lazy">':'<div class="book-cover ph">📚</div>')+'<div style="flex:1"><h3>'+esc(x.title)+'</h3><p>'+esc(x.author||'')+'</p><p>'+ (x.is_available?badge('موجود','ok'):badge('غیرموجود','no'))+'</p><button class="btn o s" onclick="showMemberBookDetails(\''+x.id+'\')">مشاهده جزئیات</button>'+(x.is_available?'<button class="btn s" onclick="requestMemberLoan(\''+x.id+'\')">درخواست امانت</button>':'')+'</div></div>').join('')||'<div class="empty">هنوز کتاب تأییدشده‌ای از اعضا ثبت نشده است.</div>';
     body+='<div class="sec">وضعیت کتاب‌های معرفی‌شده من</div>'+(cache.myMemberLoanBooks.map(x=>'<div class="card"><h3>'+esc(x.title)+'</h3>'+badge(x.status==='pending'?'در انتظار تأیید':x.status==='approved'?'تأیید و منتشر شده':'رد شده',x.status==='approved'?'ok':x.status==='rejected'?'no':'')+(x.status==='rejected'&&x.admin_note?'<p>'+esc(x.admin_note)+'</p>':'')+'</div>').join('')||'<div class="empty">کتابی برای امانت معرفی نکرده‌اید.</div>')+'<div class="card"><h3>ثبت کتاب شخصی برای امانت دادن</h3><p>کتاب پس از بررسی و تأیید مدیر در فهرست عمومی قرار می‌گیرد.</p><button class="btn" onclick="openMemberBookForm()">معرفی کتاب برای امانت</button></div>';
@@ -707,8 +709,20 @@ async library(){
     const card=x=>'<div class="card book-card">'+(x.image_url?'<img class="book-cover" src="'+esc(x.image_url)+'" alt="جلد '+esc(x.title)+'" loading="lazy">':'<div class="book-cover ph">📚</div>')+'<div style="flex:1"><h3>'+esc(x.title)+'</h3><p>'+esc(x.author||'نامشخص')+'</p><p>'+(x.is_available?badge('موجود','ok'):badge('غیرموجود','no'))+'</p><button class="btn o s" onclick="showClubBookDetails(\''+x.id+'\')">مشاهده جزئیات</button></div></div>';
     body='<div class="sec">کتاب دورهمی</div>'+(current.map(card).join('')||'<div class="empty">کتابی برای دورهمی ثبت نشده است.</div>')+'<div class="sec">کتاب‌های معرفی‌شده</div>'+(recommended.map(card).join('')||'<div class="empty">هنوز کتاب معرفی‌شده‌ای ثبت نشده است.</div>');
   }
-  $('main').innerHTML='<div class="tabs">'+T.map(([k,t])=>'<button class="'+(k===libTab?'on':'')+'" onclick="cache.bookCat=\'\';go(\'library\',\''+k+'\')">'+t+'</button>').join('')+'</div>'+(libTab!=='club'?'<div class="tabs"><button class="'+(!cache.bookCat?'on':'')+'" onclick="cache.bookCat=\'\';go(\'library\')">همه موضوعات</button>'+cache.bookCats.map(c=>'<button class="'+(cache.bookCat===c.name?'on':'')+'" onclick="cache.bookCat=\''+esc(c.name).replace(/'/g,'')+'\';go(\'library\')">'+esc(c.name)+'</button>').join('')+'</div>':'')+body+(libTab==='sale'||libTab==='loan'?loadMoreButton('library'):'');
+  $('main').innerHTML='<div class="tabs">'+T.map(([k,t])=>'<button class="'+(k===libTab?'on':'')+'" onclick="cache.bookCat=\'\';cache.bookSearch=\'\';go(\'library\',\''+k+'\')">'+t+'</button>').join('')+'</div>'+(libTab!=='club'?'<div class="book-filter-panel"><label for="bookCategorySelect">موضوع کتاب</label><select id="bookCategorySelect" onchange="cache.bookCat=this.value;go(\'library\')"><option value="">همه موضوعات</option>'+cache.bookCats.map(c=>'<option value="'+esc(c.name)+'" '+(cache.bookCat===c.name?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select><label for="bookSearchInput">جست‌وجوی کتاب</label><input id="bookSearchInput" type="search" placeholder="عنوان یا نام نویسنده..." value="'+esc(cache.bookSearch||'')+'" oninput="cache.bookSearch=this.value;renderLibraryBookResults()"></div>':'')+body+(libTab==='sale'||libTab==='loan'?loadMoreButton('library'):'');
 },
+function renderLibraryBookResults(){
+  const input=$('bookSearchInput');
+  const value=String(input?.value||'');
+  cache.bookSearch=value;
+  const needle=value.trim().toLocaleLowerCase();
+  const cards=[...document.querySelectorAll('#main .book-card')];
+  cards.forEach(card=>{
+    const haystack=card.textContent.toLocaleLowerCase();
+    card.classList.toggle('hidden',!!needle&&!haystack.includes(needle));
+  });
+}
+
 async events(){
   const result=pageCacheFresh('events')?{ok:true,d:cache.eventRows}:await api('/events?offset=0&limit='+PAGE_SIZE,{skipCache:true});
   const{ok,d}=result;if(!ok)return $('main').innerHTML='<div class="empty">بارگذاری رویدادها ناموفق بود</div>';
@@ -786,13 +800,13 @@ async account(){
   $("main").innerHTML=
   '<section class="mc membership-card"><div class="membership-card-top"><div class="membership-identity">'+profileAvatar+'<div><b class="membership-name">'+esc(U.full_name)+'</b><small>'+esc(U.phone)+'</small></div></div><div class="membership-status">'+suspended+'</div></div>'+
   '<div class="membership-card-bottom"><div><small>کارت عضویت سیمرغ</small><b class="code">'+esc(U.member_code||"—")+'</b></div><div class="membership-role">'+badge(U.role==="admin"?(U.is_super_admin?"مدیر ارشد":"مدیر بخش"):"عضو")+'</div></div></section>'+
-  '<section class="membership-progress-card"><div class="membership-progress-heading"><div><small>سطح فعلی</small><h3>'+esc(currentLevel?.name||'هنوز به سطح اول نرسیده‌اید')+'</h3></div><div class="membership-xp"><b>'+fa(membershipPoints)+'</b><small>امتیاز پیشرفت</small></div></div>'+
+  '<details class="account-accordion card"><summary class="account-accordion-summary"><span>امتیازها و ارتقای عضویت</span><small>سطح فعلی، مسیر پیشرفت و اعتبار قابل‌خرج</small></summary><div class="account-accordion-content"><section class="membership-progress-card"><div class="membership-progress-heading"><div><small>سطح فعلی</small><h3>'+esc(currentLevel?.name||'هنوز به سطح اول نرسیده‌اید')+'</h3></div><div class="membership-xp"><b>'+fa(membershipPoints)+'</b><small>امتیاز پیشرفت</small></div></div>'+
   '<div class="membership-progress-track"><div class="membership-progress-fill" style="width:'+progressPercent+'%"></div></div>'+
   '<div class="membership-progress-meta">'+(upcomingLevel?'<span>هدف بعدی: '+esc(upcomingLevel.name)+'</span><b>'+fa(remainingPoints)+' امتیاز باقی‌مانده</b>':'<span>بالاترین سطح عضویت</span><b>مسیر تکمیل شده</b>')+'</div>'+
   '<div class="membership-ladder-title">مسیر ارتقای عضویت</div><div class="membership-ladder">'+ladderHtml+'</div>'+
-  '<div class="membership-spendable"><span>اعتبار قابل‌خرج</span><b>'+fa(spendable)+' امتیاز</b></div></section>'+
+  '<div class="membership-spendable"><span>اعتبار قابل‌خرج</span><b>'+fa(spendable)+' امتیاز</b></div></section></div></details>'+
   '<details class="account-accordion card"><summary class="account-accordion-summary"><span>مشخصات و تنظیمات حساب</span><small>ویرایش اطلاعات و رمز عبور</small></summary><div class="account-accordion-content"><button class="btn o" onclick="editProfile()">ویرایش مشخصات و تنظیمات حساب</button></div></details>'+
-  '<div class="card"><h3>اعلان روی گوشی</h3><p class="sub">با فعال‌سازی این گزینه، اعلان‌های مهم سیمرغ حتی هنگام بسته‌بودن صفحه سایت روی دستگاه شما نمایش داده می‌شوند. اجازه اعلان را در پنجره مرورگر تأیید کنید.</p><div class="row" style="flex-wrap:wrap"><button class="btn s" type="button" onclick="enablePushNotifications()">فعال‌سازی اعلان گوشی</button><button class="btn o s" type="button" onclick="disablePushNotifications()">غیرفعال‌سازی این دستگاه</button></div><small id="pushDeviceStatus" class="sub">وضعیت دستگاه پس از بررسی مرورگر مشخص می‌شود.</small><p class="sub" style="margin-top:6px">در صورت فعال نشدن اعلان لطفا راهنمای اتصال اعلان را بخوانید.</p></div>'+
+  '<details class="account-accordion card"><summary class="account-accordion-summary"><span>اعلان‌ها و دستگاه‌ها</span><small>مدیریت اعلان گوشی و مرورگر</small></summary><div class="account-accordion-content"><div class="card"><h3>اعلان روی گوشی</h3><p class="sub">با فعال‌سازی این گزینه، اعلان‌های مهم سیمرغ حتی هنگام بسته‌بودن صفحه سایت روی دستگاه شما نمایش داده می‌شوند. اجازه اعلان را در پنجره مرورگر تأیید کنید.</p><div class="row" style="flex-wrap:wrap"><button class="btn s" type="button" onclick="enablePushNotifications()">فعال‌سازی اعلان گوشی</button><button class="btn o s" type="button" onclick="disablePushNotifications()">غیرفعال‌سازی این دستگاه</button></div><small id="pushDeviceStatus" class="sub">وضعیت دستگاه پس از بررسی مرورگر مشخص می‌شود.</small><p class="sub" style="margin-top:6px">در صورت فعال نشدن اعلان لطفا راهنمای اتصال اعلان را بخوانید.</p></div></div></details>'+
   '<button class="menu" onclick="go(\'mine\')">'+ic("receipt")+'<span>سوابق و درخواست‌های من</span>‹</button><button class="menu" onclick="go(\'notifs\')">'+ic("bell")+'<span>اعلان‌ها</span>‹</button>'+
   '<details class="account-accordion card"><summary class="account-accordion-summary"><span>کتابخانه من</span><small>امانت‌ها و وضعیت تحویل</small></summary><div class="account-accordion-content">'+errBox(loans,'امانت‌ها')+errBox(extensions,'درخواست‌های تمدید')+loanGroup('امانت‌های دارای تأخیر',loanGroups.overdue)+loanGroup('نزدیک موعد تحویل',loanGroups.soon)+loanGroup('امانت‌های فعال',loanGroups.active)+'</div></details>'+
   '<details class="account-accordion card"><summary class="account-accordion-summary"><span>سوابق امتیاز</span><small>تراکنش‌های اخیر امتیاز</small></summary><div class="account-accordion-content">'+errBox(points,'تراکنش‌های امتیاز')+'<div class="sec">تراکنش‌های اخیر</div>'+((points.data||[]).map(x=>'<div class="row card"><span>'+esc(x.description||x.reason_code)+'</span><b style="color:'+(x.points_delta<0?'var(--bad)':'var(--ok)')+'">'+(x.points_delta>0?'+':'')+fa(x.points_delta)+'</b></div>').join("")||'<div class="empty">هنوز تراکنش امتیازی ندارید</div>')+'</div></details>'+
