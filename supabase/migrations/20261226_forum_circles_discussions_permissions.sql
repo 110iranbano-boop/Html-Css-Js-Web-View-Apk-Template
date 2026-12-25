@@ -161,7 +161,9 @@ from (values
  ('general','chat','گپ','گفت‌وگوهای آزاد',30),
  ('local','history','تاریخی','تاریخ منطقه و بلادشاپور',10),
  ('local','people','اشخاص','شخصیت‌ها و چهره‌های بومی',20),
- ('local','city-events','رویدادهای شهری','رویدادهای شهر و منطقه',30)
+ ('local','city-events','رویدادهای شهری','رویدادهای شهر و منطقه',30),
+ ('bookkeepers','bookkeepers-chat','گفت‌وگوی کتابیاران','ویژه کتابیاران و رده‌های بالاتر',10),
+ ('managers','managers-chat','گفت‌وگوی مدیران','فضای هماهنگی مدیران',10)
 ) as v(circle_slug,slug,title,description,ord)
 join public.forum_circles c on c.slug=v.circle_slug
 on conflict(circle_id,slug) do nothing;
@@ -339,11 +341,6 @@ using (has_permission('forum.moderate','update') or public.forum_has_staff_permi
 with check (has_permission('forum.moderate','update') or public.forum_has_staff_permission('manage_topics','topic',id));
 
 -- Assistant moderators receive only the explicitly granted operations.
-drop policy if exists forum_topics_assistant_delete on public.forum_topics;
-create policy forum_topics_assistant_delete on public.forum_topics
-for delete to authenticated
-using (public.forum_has_staff_permission('delete_topics','topic',id));
-
 drop policy if exists forum_comments_owner_delete on public.forum_comments;
 create policy forum_comments_owner_delete on public.forum_comments
 for delete to authenticated
@@ -434,7 +431,7 @@ create or replace function public.forum_submit_manager_request(
   p_request_type text,p_identifier text,p_scope_type text,p_scope_id uuid,
   p_permissions text[],p_description text
 ) returns uuid language plpgsql security definer set search_path=public as $$
-declare target uuid; request_id uuid; ident text;
+declare target uuid; request_id uuid; ident text; normalized text; matches_count integer;
 begin
   if auth.uid() is null or not (has_permission('forum.moderate','view') or public.is_super_admin()) then
     raise exception 'دسترسی ثبت درخواست ندارید';
@@ -444,11 +441,16 @@ begin
   ident=trim(coalesce(p_identifier,''));
   if p_request_type<>'other' and ident='' then raise exception 'نام کاربری یا شماره تماس کاربر را وارد کنید'; end if;
   if p_request_type<>'other' then
+    normalized=regexp_replace(ident,'[^0-9]','','g');
+    select count(*) into matches_count from public.profiles p
+    where lower(coalesce(p.username,''))=lower(ident)
+       or (length(normalized)>=10 and right(regexp_replace(coalesce(p.phone,''),'[^0-9]','','g'),10)=right(normalized,10));
+    if matches_count=0 then raise exception 'کاربری با این مشخصات پیدا نشد؛ شناسه را دقیق‌تر وارد کنید'; end if;
+    if matches_count>1 then raise exception 'این شناسه دقیق نیست؛ لطفاً نام کاربری یا شماره تماس کامل‌تری وارد کنید'; end if;
     select p.id into target from public.profiles p
     where lower(coalesce(p.username,''))=lower(ident)
-       or regexp_replace(coalesce(p.phone,''),'[^0-9]','','g')=regexp_replace(ident,'[^0-9]','','g')
-    limit 2;
-    if target is null then raise exception 'کاربری با این مشخصات پیدا نشد؛ شناسه را دقیق‌تر وارد کنید'; end if;
+       or (length(normalized)>=10 and right(regexp_replace(coalesce(p.phone,''),'[^0-9]','','g'),10)=right(normalized,10))
+    limit 1;
     if target=auth.uid() then raise exception 'نمی‌توانید برای خودتان درخواست ثبت کنید'; end if;
   end if;
   insert into public.forum_manager_requests(
