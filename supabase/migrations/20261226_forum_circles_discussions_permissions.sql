@@ -364,7 +364,7 @@ returns boolean language sql stable security definer set search_path=public as $
           )
         ))
   );
-$;
+$$;
 
 -- Replace broad legacy SELECT policies: visibility is now evaluated through the full hierarchy.
 drop policy if exists forum_topics_read_published on public.forum_topics;
