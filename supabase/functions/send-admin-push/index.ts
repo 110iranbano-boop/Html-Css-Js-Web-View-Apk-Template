@@ -16,18 +16,21 @@ Deno.serve(async (req) => {
     const authorization = req.headers.get("Authorization") || "";
     if (!authorization.startsWith("Bearer ")) return json({ error: "Unauthorized" }, 401);
     const url = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const publicKey = Deno.env.get("VAPID_PUBLIC_KEY")!;
     const privateKey = Deno.env.get("VAPID_PRIVATE_KEY")!;
     const subject = Deno.env.get("VAPID_SUBJECT") || "mailto:admin@simorgh.local";
-    if (!url || !anonKey || !serviceKey || !publicKey || !privateKey) {
+    if (!url || !serviceKey || !publicKey || !privateKey) {
       return json({ error: "Push service secrets are not configured" }, 503);
     }
-    const authClient = createClient(url, anonKey, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
-    const { data: userData, error: authError } = await authClient.auth.getUser();
-    if (authError || !userData.user) return json({ error: "Unauthorized" }, 401);
+    const accessToken = authorization.slice("Bearer ".length).trim();
+    if (!accessToken) return json({ error: "Unauthorized" }, 401);
     const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+    const { data: userData, error: authError } = await admin.auth.getUser(accessToken);
+    if (authError || !userData.user) {
+      console.error("Push auth verification failed", authError?.message || "No user returned");
+      return json({ error: "User session could not be verified" }, 401);
+    }
     const { data: role, error: roleError } = await admin.from("user_roles").select("user_id").eq("user_id", userData.user.id).eq("role", "super_admin").maybeSingle();
     if (roleError || !role) return json({ error: "Forbidden" }, 403);
 
