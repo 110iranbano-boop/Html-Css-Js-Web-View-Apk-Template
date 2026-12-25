@@ -31,8 +31,15 @@ Deno.serve(async (req) => {
       console.error("Push auth verification failed", authError?.message || "No user returned");
       return json({ error: "User session could not be verified" }, 401);
     }
-    const { data: role, error: roleError } = await admin.from("user_roles").select("user_id").eq("user_id", userData.user.id).eq("role", "super_admin").maybeSingle();
-    if (roleError || !role) return json({ error: "Forbidden" }, 403);
+    const { data: role, error: roleError } = await admin.from("user_roles").select("user_id,role").eq("user_id", userData.user.id).eq("role", "super_admin").maybeSingle();
+    if (roleError) {
+      console.error("Push role lookup failed", { code: roleError.code, message: roleError.message, details: roleError.details, hint: roleError.hint });
+      return json({ error: "Could not verify super_admin role", code: roleError.code || null }, 500);
+    }
+    if (!role) {
+      console.warn("Push forbidden: authenticated user has no super_admin role", { user_id: userData.user.id });
+      return json({ error: "Forbidden: super_admin role not found for authenticated user" }, 403);
+    }
 
     const body = await req.json();
     const userIds = Array.isArray(body.user_ids) ? [...new Set(body.user_ids.filter((x: unknown) => typeof x === "string"))] : [];
