@@ -1693,13 +1693,10 @@ async function renderForumStructureAdmin(){
  if(c.error||h.error||d.error||staff.error)return '<div class="empty">دریافت ساختار محفل گفت‌وگو ناموفق بود.</div>';
  const staffIds=[...new Set((staff.data||[]).map(x=>x.user_id))];const staffProfiles=staffIds.length?await sb.from('profiles').select('id,display_name,username').in('id',staffIds):{data:[]};const staffMap=Object.fromEntries((staffProfiles.data||[]).map(x=>[x.id,x]));
  const circleOpts=(c.data||[]).filter(x=>x.slug!=='sections').map(x=>'<option value="'+x.id+'">'+esc(x.title)+'</option>').join('');
- const hallOpts=(h.data||[]).map(x=>{const parent=(c.data||[]).find(z=>z.id===x.circle_id);return '<option value="'+x.id+'">'+esc((parent?.title||'')+' / '+x.title)+'</option>';}).join('');
- return '<h3 class="admin-heading">مدیریت ساختار محفل گفت‌وگو</h3><p class="sub">ساختار محتوایی سه‌سطحی است: تالار ← گفتار ← گپ. دسته‌بندی‌های داخلی فقط برای سازمان‌دهی و تعیین محدوده دسترسی گفتارها در سامانه نگهداری می‌شوند.</p>'+
+ return '<h3 class="admin-heading">مدیریت ساختار محفل گفت‌وگو</h3><p class="sub">ساختار محتوایی سه‌سطحی است: تالار ← گفتار ← گپ. دسته‌بندی‌های فنی قدیمی در پایگاه داده حفظ شده‌اند و در رابط کاربری نمایش داده نمی‌شوند.</p>'+
  '<div class="card"><h3>افزودن تالار</h3><input id="fcTitle" placeholder="عنوان تالار، مانند تالار کتابخانه"><input id="fcSlug" placeholder="شناسه انگلیسی یکتا"><textarea id="fcDesc" placeholder="توضیحات"></textarea><button class="btn s" onclick="createForumNode(\\'forum_circles\\')">ایجاد تالار</button></div>'+
- '<div class="card"><h3>افزودن دسته‌بندی داخلی</h3><select id="fhParent">'+circleOpts+'</select><input id="fhTitle" placeholder="عنوان دسته‌بندی داخلی"><input id="fhSlug" placeholder="شناسه انگلیسی یکتا"><textarea id="fhDesc" placeholder="توضیحات"></textarea><button class="btn s" onclick="createForumNode(\\'forum_halls\\')">ایجاد دسته‌بندی</button></div>'+
- '<div class="card"><h3>افزودن گفتار</h3><label>تالار و دسته‌بندی داخلی</label><select id="fdParent">'+hallOpts+'</select><input id="fdTitle" placeholder="عنوان گفتار، مانند گفتار کتاب‌ها"><input id="fdSlug" placeholder="شناسه انگلیسی یکتا"><textarea id="fdDesc" placeholder="توضیحات"></textarea><button class="btn s" onclick="createForumNode(\\'forum_discussions\\')">ایجاد گفتار</button></div>'+
+ '<div class="card"><h3>افزودن گفتار</h3><label>تالار</label><select id="fdParent">'+circleOpts+'</select><input id="fdTitle" placeholder="عنوان گفتار، مانند گفتار کتاب‌ها"><input id="fdSlug" placeholder="شناسه انگلیسی یکتا"><textarea id="fdDesc" placeholder="توضیحات"></textarea><button class="btn s" onclick="createForumNode(\\'forum_discussions\\')">ایجاد گفتار</button></div>'+
  '<h3>تالارها</h3>'+(c.data||[]).filter(x=>x.slug!=='sections').map(x=>forumNodeSettings('forum_circles',x)).join('')+
- '<h3>دسته‌بندی‌های داخلی</h3>'+(h.data||[]).filter(x=>(c.data||[]).some(z=>z.id===x.circle_id&&z.slug!=='sections')).map(x=>forumNodeSettings('forum_halls',x)).join('')+
  '<h3>گفتارها</h3>'+(d.data||[]).filter(x=>(h.data||[]).some(z=>z.id===x.hall_id&&(c.data||[]).some(q=>q.id===z.circle_id&&q.slug!=='sections'))).map(x=>forumNodeSettings('forum_discussions',x)).join('')+
  '<h3>مجوزهای ناظر و نویسنده</h3>'+(staff.data||[]).map(x=>'<div class="card"><b>'+esc(staffMap[x.user_id]?.display_name||'کاربر')+'</b><p>@'+esc(staffMap[x.user_id]?.username||'—')+' · '+(x.staff_role==='writer'?'نویسنده':'دستیار ناظر')+' · '+esc(x.scope_type)+'</p><label>مجوزها (با کاما جدا شود)</label><input id="staffPerms_'+x.id+'" value="'+esc((x.permissions||[]).join(','))+'" '+(!U.is_super_admin?'disabled':'')+'><small>شناسه محدوده: '+esc(x.scope_id||'—')+'</small>'+(U.is_super_admin?'<button class="btn s" onclick="saveForumStaffAssignment(\\''+x.id+'\\')">ذخیره مجوزها</button><button class="btn r s" onclick="revokeForumStaffAssignment(\\''+x.id+'\\')">لغو مجوز</button>':'')+'</div>').join('')+'<p class="sub">اعطای مجوز جدید از مسیر بررسی درخواست‌های ناظر انجام می‌شود.</p>';
 }
@@ -1723,7 +1720,13 @@ async function createForumNode(table){
  let payload={};
  if(table==='forum_circles')payload={title:$('fcTitle').value.trim(),slug:$('fcSlug').value.trim(),description:$('fcDesc').value.trim()};
  if(table==='forum_halls')payload={circle_id:$('fhParent').value,title:$('fhTitle').value.trim(),slug:$('fhSlug').value.trim(),description:$('fhDesc').value.trim()};
- if(table==='forum_discussions')payload={hall_id:$('fdParent').value,title:$('fdTitle').value.trim(),slug:$('fdSlug').value.trim(),description:$('fdDesc').value.trim()};
+ if(table==='forum_discussions'){
+   const parentCircle=$('fdParent').value;
+   const {data:parentHalls,error:parentError}=await sb.from('forum_halls').select('id').eq('circle_id',parentCircle).order('sort_order').limit(1);
+   if(parentError)return toast(parentError.message);
+   if(!parentHalls?.length)return toast('برای این تالار، مسیر داخلی فنی پیدا نشد؛ ابتدا ساختار آن را بررسی کنید');
+   payload={hall_id:parentHalls[0].id,title:$('fdTitle').value.trim(),slug:$('fdSlug').value.trim(),description:$('fdDesc').value.trim()};
+ }
  if(!payload.title||!payload.slug)return toast('عنوان و شناسه انگلیسی را وارد کنید');
  const {error}=await sb.from(table).insert(payload);if(error)return toast(error.message);toast('ساختار جدید ثبت شد');go('admin');
 }
