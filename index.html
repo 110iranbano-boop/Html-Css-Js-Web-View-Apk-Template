@@ -1029,7 +1029,7 @@ async contact(){await renderContactPage();},
         const makeUserDetails=p=>{
           const roles=roleMap[p.id]||[],role=roles.includes('super_admin')?'super_admin':roles.includes('admin')?'admin':'member';
           const checks=keys.map(([key,label])=>{const v=permMap[p.id+'|'+key]||{};return '<div class="card" style="padding:10px"><b>'+label+'</b><div class="row" style="flex-wrap:wrap">'+[['view','مشاهده'],['create','ایجاد'],['update','ویرایش'],['delete','حذف']].map(([a,t])=>'<label style="margin:4px"><input type="checkbox" id="perm_'+p.id+'_'+key+'_'+a+'" '+(v['can_'+a]?'checked':'')+'> '+t+'</label>').join('')+'</div><button class="btn o s" onclick="saveUserPermission(\''+p.id+'\',\''+key+'\')">ذخیره مجوز '+label+'</button></div>'}).join('');
-          return '<div class="card admin-user-detail hidden" id="admin_user_detail_'+p.id+'" style="margin:8px 0 14px"><div class="row"><h3>جزئیات دسترسی</h3><button type="button" class="admin-back" onclick="toggleAdminUserDetails(\''+p.id+'\')">بستن جزئیات</button></div><label>نقش</label><select id="role_'+p.id+'"><option value="member" '+(role==='member'?'selected':'')+'>عضو</option><option value="admin" '+(role==='admin'?'selected':'')+'>مدیر دارای مجوزهای انتخابی</option><option value="super_admin" '+(role==='super_admin'?'selected':'')+'>مدیر ارشد</option></select><button class="btn s" onclick="saveUserRole(\''+p.id+'\')">ذخیره نقش</button><label><input type="checkbox" id="suspend_'+p.id+'" '+(p.is_suspended?'checked':'')+'> تعلیق حساب</label><button class="btn o s" onclick="setUserSuspension(\''+p.id+'\')">ذخیره وضعیت حساب</button><label><input type="checkbox" id="topic_'+p.id+'" '+(!!forumMap[p.id]?.can_create_topic?'checked':'')+'> اجازه ایجاد تاپیک</label><button class="btn o s" onclick="setForumPermission(\''+p.id+'\')">ذخیره مجوز تالار</button>'+checks+'</div>';
+          return '<div class="card admin-user-detail hidden" id="admin_user_detail_'+p.id+'" style="margin:8px 0 14px"><div class="row"><h3>جزئیات دسترسی</h3><button type="button" class="admin-back" onclick="toggleAdminUserDetails(\''+p.id+'\')">بستن جزئیات</button></div><label>نقش</label><select id="role_'+p.id+'"><option value="member" '+(role==='member'?'selected':'')+'>عضو</option><option value="admin" '+(role==='admin'?'selected':'')+'>مدیر دارای مجوزهای انتخابی</option><option value="super_admin" '+(role==='super_admin'?'selected':'')+'>مدیر ارشد</option></select><button class="btn s" onclick="saveUserRole(\''+p.id+'\')">ذخیره نقش</button><label><input type="checkbox" id="suspend_'+p.id+'" '+(p.is_suspended?'checked':'')+'> تعلیق حساب</label><button class="btn o s" onclick="setUserSuspension(\''+p.id+'\')">ذخیره وضعیت حساب</button><label><input type="checkbox" id="topic_'+p.id+'" '+(!!forumMap[p.id]?.can_create_topic?'checked':'')+'> اجازه ایجاد گپ</label><button class="btn o s" onclick="setForumPermission(\''+p.id+'\')">ذخیره مجوز تالار</button>'+checks+'</div>';
         };
         const makeUserRow=p=>'<div class="admin-user-entry" data-user-name="'+esc(p.display_name||'بدون نام')+'"><button type="button" class="admin-user-row" onclick="toggleAdminUserDetails(\''+p.id+'\')"><span>'+esc(p.display_name||'بدون نام')+'</span><small>'+esc(p.phone||'شماره ثبت نشده')+'</small><b>جزئیات ←</b></button>'+makeUserDetails(p)+'</div>';
         const users=pr.data||[];
@@ -1274,7 +1274,7 @@ function renderLibraryBookResults(){
 }
 
 
-const LOYALTY_MODULES={library:'کتابخانه',forum:'تالار گفت‌وگو',events:'رویدادها',cafe:'کافه',art:'فروشگاه'};
+const LOYALTY_MODULES={library:'کتابخانه',forum:'محفل گفت‌وگو',events:'رویدادها',cafe:'کافه',art:'فروشگاه'};
 function loyaltyModuleForPage(p){return ({library:'library',forum:'forum',events:'events',cafe:'cafe',art:'art'})[p]||null}
 function moduleKeyForAdminGroup(g){return ({library:'library',loans:'library',forum:'forum',events:'events',cafe:'cafe',store:'art'})[g]||null}
 async function renderModuleLoyaltyForPage(p){
@@ -1407,7 +1407,7 @@ async function deleteContactRoute(id){
 }
 
 /* ---------- راهنمای بخش‌ها ---------- */
-const GUIDE_TITLES={home:'خانه',cafe:'کافه',library:'کتابخانه',loans:'درخواست‌ها و امانت',events:'رویدادها',forum:'تالار گفت‌وگو',store:'فروشگاه',cart:'سبد خرید',account:'حساب کاربری',mine:'درخواست‌های من',notifs:'اعلان‌ها',admin:'پنل مدیریت'};
+const GUIDE_TITLES={home:'خانه',cafe:'کافه',library:'کتابخانه',loans:'درخواست‌ها و امانت',events:'رویدادها',forum:'محفل گفت‌وگو',store:'فروشگاه',cart:'سبد خرید',account:'حساب کاربری',mine:'درخواست‌های من',notifs:'اعلان‌ها',admin:'پنل مدیریت'};
 function guideContext(){
   if(page==='admin'){
     const key=admTab==='adminGuides'?'admin':(({library:'library',loans:'loans',forum:'forum',events:'events',cafe:'cafe',store:'store',users:'account'})[admGroup]||'admin');
@@ -1806,7 +1806,7 @@ async function deleteForumComment(id){
 }
 function replyForum(topicId,parentId){if(!requireLogin())return;openM('<h3 style="color:var(--gold2)">ثبت پاسخ</h3><textarea id="forumComment" rows="4" placeholder="متن پاسخ"></textarea><button class="btn" onclick="submitForumComment(\''+topicId+'\', '+(parentId?"\'"+parentId+"\'":"null")+')">ارسال</button><button class="btn o" onclick="closeM()">انصراف</button>')}
 async function submitForumComment(topicId,parentId){if(!requireLogin())return;const body=$("forumComment").value.trim();if(!body)return toast("متن دیدگاه را وارد کنید");const {error}=await sb.from("forum_comments").insert({topic_id:topicId,user_id:U.id,parent_id:parentId,body});if(error)return toast(error.message);closeM();toast("پاسخ ثبت شد");go("forum")}
-async function hideForumTopic(id){if(!requireLogin())return;if(!confirm("این تاپیک پنهان شود؟"))return;const {error}=await sb.from("forum_topics").update({status:"hidden"}).eq("id",id);if(error)return toast(error.message);go("forum")}
+async function hideForumTopic(id){if(!requireLogin())return;if(!confirm("این گپ پنهان شود؟"))return;const {error}=await sb.from("forum_topics").update({status:"hidden"}).eq("id",id);if(error)return toast(error.message);go("forum")}
 async function logout(){try{await sb.auth.signOut()}catch(e){console.warn(e)}localStorage.removeItem("token");localStorage.removeItem("user");U=null;cart=[];showAuth(false)}
 
 
