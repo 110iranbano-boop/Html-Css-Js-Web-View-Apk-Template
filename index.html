@@ -393,6 +393,8 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid 
 .membership-step-mark.membership-step-icon{background:linear-gradient(145deg,#fff0c9,#e3c17f);color:#174c45;box-shadow:inset 0 0 0 1px #d2ac66}
 .membership-step.completed .membership-step-mark.membership-step-icon{background:linear-gradient(145deg,#e5f3e6,#a9cbb0);color:#285a49}
 .membership-step.current .membership-step-mark.membership-step-icon{background:linear-gradient(145deg,#f8dfa0,#c99a4b);color:#fff;box-shadow:0 2px 8px #b78b3b40}
+
+.membership-section-title{font-size:14px;font-weight:900;color:#174c45;margin:0 0 13px;padding-bottom:10px;border-bottom:1px solid #eadfc9}
 </style>
 </head>
 <body>
@@ -596,7 +598,7 @@ function boot(){
   $('auth').classList.add('hidden');$('app').classList.remove('hidden');
   $('userCard').innerHTML=U?((U.avatar_url?'<img src="'+esc(U.avatar_url)+'" alt="">':'<span style="font-size:20px">👤</span>')+'<span>'+esc(U.full_name||'حساب کاربری')+'</span>'+(U.is_suspended?'<i class="suspension-dot"></i>':'')):'<span style="font-size:18px">👤</span><span>مهمان · ورود</span>';
   $('notifsButton').classList.toggle('hidden',!U);$('cartButton').classList.toggle('hidden',!U);
-  const N=[['home','home','خانه'],['library','library','کتابخانه'],['cafe','cafe','کافه'],['art','art','فروشگاه'],['more','more','بیشتر']];
+  const N=[['home','home','خانه'],['library','library','کتابخانه'],['cafe','cafe','کافه'],['art','store','فروشگاه'],['more','more','بیشتر']];
   $('nav').innerHTML=N.map(([k,i,t])=>`<button data-k="${k}" onclick="${k==='more'?'toggleMoreMenu()':"go('"+k+"')"}">${k==='more'?'⋯':ic(i)}<span>${t}</span></button>`).join('');
   go('home');refreshBadges();
 }
@@ -823,7 +825,7 @@ async account(){
   $("main").innerHTML=
   '<section class="mc membership-card"><div class="membership-card-top"><div class="membership-identity">'+profileAvatar+'<div><b class="membership-name">'+esc(U.full_name)+'</b><small>'+esc(U.phone)+'</small></div></div><div class="membership-status">'+suspended+'</div></div>'+
   '<div class="membership-card-bottom"><div><small>کارت عضویت سیمرغ</small><b class="code">'+esc(U.member_code||"—")+'</b></div><div class="membership-role">'+badge(U.role==="admin"?(U.is_super_admin?"مدیر ارشد":"مدیر بخش"):"عضو")+'</div></div></section>'+
-  '<section class="membership-progress-card"><div class="membership-progress-heading"><div><small>سطح فعلی</small><h3>'+esc(currentLevel?.name||'هنوز به سطح اول نرسیده‌اید')+'</h3></div><div class="membership-xp"><b>'+fa(membershipPoints)+'</b><small>امتیاز پیشرفت</small></div></div>'+
+  '<section class="membership-progress-card"><div class="membership-section-title">مسیر پیشرفت عضویت</div><div class="membership-progress-heading"><div><small>سطح فعلی</small><h3>'+esc(currentLevel?.name||'هنوز به سطح اول نرسیده‌اید')+'</h3></div><div class="membership-xp"><b>'+fa(membershipPoints)+'</b><small>امتیاز پیشرفت</small></div></div>'+
   '<div class="membership-progress-track"><div class="membership-progress-fill" style="width:'+progressPercent+'%"></div></div>'+
   '<div class="membership-progress-meta">'+(upcomingLevel?'<span>هدف بعدی: '+esc(upcomingLevel.name)+'</span><b>'+fa(remainingPoints)+' امتیاز باقی‌مانده</b>':'<span>بالاترین سطح عضویت</span><b>مسیر تکمیل شده</b>')+'</div>'+
   '<div class="membership-ladder-title">مسیر ارتقای عضویت</div><div class="membership-ladder">'+ladderHtml+'</div>'+
