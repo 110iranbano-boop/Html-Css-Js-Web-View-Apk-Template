@@ -303,10 +303,52 @@ create or replace function public.forum_user_matches(
   end;
 $$;
 
+create or replace function public.forum_user_assigned_to_node(p_node_type text,p_node_id uuid)
+returns boolean language sql stable security definer set search_path=public as $$
+  select exists(
+    select 1
+    from public.forum_staff_assignments a
+    left join public.forum_halls ah on a.scope_type='hall' and ah.id=a.scope_id
+    left join public.forum_discussions ad on a.scope_type='discussion' and ad.id=a.scope_id
+    left join public.forum_halls adh on adh.id=ad.hall_id
+    left join public.forum_topics at on a.scope_type='topic' and at.id=a.scope_id
+    left join public.forum_discussions atd on atd.id=at.discussion_id
+    left join public.forum_halls ath on ath.id=atd.hall_id
+    where a.user_id=auth.uid() and (
+      (p_node_type='circle' and (
+        (a.scope_type='circle' and a.scope_id=p_node_id)
+        or (a.scope_type='hall' and ah.circle_id=p_node_id)
+        or (a.scope_type='discussion' and adh.circle_id=p_node_id)
+        or (a.scope_type='topic' and ath.circle_id=p_node_id)
+      ))
+      or (p_node_type='hall' and exists(select 1 from public.forum_halls h where h.id=p_node_id and (
+        (a.scope_type='circle' and h.circle_id=a.scope_id)
+        or (a.scope_type='hall' and a.scope_id=h.id)
+        or (a.scope_type='discussion' and ad.hall_id=h.id)
+        or (a.scope_type='topic' and ath.id=h.id)
+      )))
+      or (p_node_type='discussion' and exists(select 1 from public.forum_discussions d join public.forum_halls h on h.id=d.hall_id where d.id=p_node_id and (
+        (a.scope_type='circle' and h.circle_id=a.scope_id)
+        or (a.scope_type='hall' and h.id=a.scope_id)
+        or (a.scope_type='discussion' and a.scope_id=d.id)
+        or (a.scope_type='topic' and at.discussion_id=d.id)
+      )))
+      or (p_node_type='topic' and exists(select 1 from public.forum_topics t join public.forum_discussions d on d.id=t.discussion_id join public.forum_halls h on h.id=d.hall_id where t.id=p_node_id and (
+        (a.scope_type='circle' and h.circle_id=a.scope_id)
+        or (a.scope_type='hall' and h.id=a.scope_id)
+        or (a.scope_type='discussion' and d.id=a.scope_id)
+        or (a.scope_type='topic' and a.scope_id=t.id)
+      )))
+    )
+  );
+$$;
+
 create or replace function public.forum_can_view_circle(p_id uuid)
 returns boolean language sql stable security definer set search_path=public as $$
   select exists(select 1 from public.forum_circles c where c.id=p_id
     and c.is_visible and public.forum_user_matches(c.access_mode,c.allowed_level_ids,c.allowed_user_ids))
+    or public.forum_user_assigned_to_node('circle',p_id)
+    or has_permission('forum.moderate','view')
     or public.is_super_admin();
 $$;
 
@@ -317,6 +359,8 @@ returns boolean language sql stable security definer set search_path=public as $
     where h.id=p_id and h.is_visible and c.is_visible
       and public.forum_user_matches(c.access_mode,c.allowed_level_ids,c.allowed_user_ids)
       and public.forum_user_matches(h.access_mode,h.allowed_level_ids,h.allowed_user_ids))
+    or public.forum_user_assigned_to_node('hall',p_id)
+    or has_permission('forum.moderate','view')
     or public.is_super_admin();
 $$;
 
@@ -329,6 +373,8 @@ returns boolean language sql stable security definer set search_path=public as $
       and public.forum_user_matches(c.access_mode,c.allowed_level_ids,c.allowed_user_ids)
       and public.forum_user_matches(h.access_mode,h.allowed_level_ids,h.allowed_user_ids)
       and public.forum_user_matches(d.access_mode,d.allowed_level_ids,d.allowed_user_ids))
+    or public.forum_user_assigned_to_node('discussion',p_id)
+    or has_permission('forum.moderate','view')
     or public.is_super_admin();
 $$;
 
@@ -344,8 +390,9 @@ returns boolean language sql stable security definer set search_path=public as $
       and public.forum_user_matches(h.access_mode,h.allowed_level_ids,h.allowed_user_ids)
       and public.forum_user_matches(d.access_mode,d.allowed_level_ids,d.allowed_user_ids)
       and (t.access_mode='inherit' or public.forum_user_matches(t.access_mode,t.allowed_level_ids,t.allowed_user_ids)))
+    or public.forum_user_assigned_to_node('topic',p_id)
     or (exists(select 1 from public.forum_topics t where t.id=p_id and t.status='published')
-        and public.is_super_admin());
+        and (public.is_super_admin() or has_permission('forum.moderate','view')));
 $$;
 
 create or replace function public.forum_can_reply_topic(p_id uuid)
@@ -716,7 +763,7 @@ revoke all on sequence public.forum_audit_log_id_seq from anon,authenticated;
 
 drop policy if exists forum_circles_read on public.forum_circles;
 create policy forum_circles_read on public.forum_circles for select to anon,authenticated
-using (public.forum_can_view_circle(id) or public.forum_has_staff_permission('manage_halls','circle',id) or public.forum_has_staff_permission('manage_visibility','circle',id));
+using (public.forum_can_view_circle(id) or public.forum_has_staff_permission('manage_halls','circle',id) or public.forum_has_staff_permission('manage_visibility','circle',id) or public.forum_has_staff_permission('manage_topics','circle',id) or public.forum_has_staff_permission('manage_reply_permissions','circle',id) or public.forum_has_staff_permission('review_reports','circle',id));
 drop policy if exists forum_circles_manage on public.forum_circles;
 create policy forum_circles_manage on public.forum_circles for all to authenticated
 using (public.is_super_admin()) with check (public.is_super_admin());
@@ -780,6 +827,7 @@ drop policy if exists forum_audit_insert_actor on public.forum_audit_log;
 grant execute on function public.forum_is_manager() to anon,authenticated;
 grant execute on function public.forum_has_staff_permission(text,text,uuid) to authenticated;
 grant execute on function public.forum_user_matches(text,bigint[],uuid[]) to anon,authenticated;
+grant execute on function public.forum_user_assigned_to_node(text,uuid) to authenticated;
 grant execute on function public.forum_can_view_circle(uuid) to anon,authenticated;
 grant execute on function public.forum_can_view_hall(uuid) to anon,authenticated;
 grant execute on function public.forum_can_view_discussion(uuid) to anon,authenticated;
