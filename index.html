@@ -1607,7 +1607,7 @@ async function renderForumRequestsAdmin(){
  const root=!!U.is_super_admin;
  const [req,circles,halls,discussions,inactive,topics,reports,staffAssignments]=await Promise.all([
   root?sb.from('forum_manager_requests').select('*').order('created_at',{ascending:false}).limit(100):sb.from('forum_manager_requests').select('*').eq('requester_id',U.id).order('created_at',{ascending:false}).limit(50),
-  sb.from('forum_circles').select('id,title').order('sort_order'),
+  sb.from('forum_circles').select('id,title,slug').order('sort_order'),
   sb.from('forum_halls').select('id,title,circle_id').order('sort_order'),
   sb.from('forum_discussions').select('id,title,hall_id').order('sort_order'),
   sb.from('forum_topics').select('id,title,discussion_id,created_at').eq('is_active',false).order('updated_at',{ascending:false}).limit(100),
