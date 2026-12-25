@@ -1200,6 +1200,73 @@ function guideContext(){
   }
   return {section:page==='art'?'store':page,audience:'user'};
 }
+
+async function renderAdminNotificationComposer(){
+  if(!U?.is_super_admin)return '<div class="empty">فقط مدیر ارشد به این بخش دسترسی دارد.</div>';
+  const {data,error}=await sb.rpc('admin_list_notification_recipients');
+  if(error)return '<div class="empty">دریافت فهرست کاربران ناموفق بود: '+esc(error.message)+'</div>';
+  adminNotificationUsers=data||[];
+  adminNotificationSelected=new Set();
+  const managers=adminNotificationUsers.filter(x=>x.recipient_group==='managers');
+  const members=adminNotificationUsers.filter(x=>x.recipient_group!=='managers');
+  const row=x=>'<label class="admin-notification-user" data-notif-user data-user-name="'+esc((x.display_name||'')+' '+(x.phone||'')+' '+(x.username||'')).toLowerCase()+'"><input type="checkbox" value="'+x.id+'" onchange="toggleAdminNotificationRecipient(\''+x.id+'\',this.checked)"><span><b>'+esc(x.display_name||'بدون نام')+'</b><small>'+esc(x.phone||'شماره ثبت نشده')+(x.username?' · @'+esc(x.username):'')+(x.is_suspended?' · تعلیق‌شده':'')+'</small></span></label>';
+  const group=(title,items)=>'<details class="admin-user-group admin-notification-group" data-notif-group><summary class="admin-user-group-summary">'+title+' <span class="badge">'+fa(items.length)+'</span></summary><div class="admin-user-group-content">'+(items.map(row).join('')||'<div class="empty">کاربری در این گروه نیست.</div>')+'</div></details>';
+  return '<div class="card"><h3>ارسال اعلان جدید</h3><p class="sub">اعلان فقط برای گیرندگان انتخاب‌شده ارسال می‌شود و در بخش «اعلان‌ها»ی آن‌ها نمایش داده خواهد شد.</p><label for="adminNotifTitle">عنوان اعلان</label><input id="adminNotifTitle" maxlength="120" placeholder="عنوان کوتاه و روشن"><label for="adminNotifBody">متن اعلان</label><textarea id="adminNotifBody" rows="4" maxlength="4000" placeholder="متن کامل اعلان را بنویسید..."></textarea><label for="adminNotifLink">پیوند (اختیاری)</label><input id="adminNotifLink" type="url" placeholder="https://..."><p class="sub">پیوند در اعلان گیرنده به‌صورت لینک قابل بازکردن نمایش داده می‌شود.</p></div>'+
+  '<div class="card"><div class="row"><h3>انتخاب گیرندگان</h3><b id="adminNotifSelectedCount">۰ انتخاب‌شده</b></div><input id="adminNotifSearch" type="search" placeholder="جست‌وجوی نام، شماره یا نام کاربری..." oninput="filterAdminNotificationUsers()"><div class="row" style="flex-wrap:wrap;margin:10px 0"><button class="btn o s" type="button" onclick="selectVisibleAdminNotificationUsers(true)">انتخاب همه موارد نمایش‌داده‌شده</button><button class="btn o s" type="button" onclick="selectVisibleAdminNotificationUsers(false)">لغو انتخاب موارد نمایش‌داده‌شده</button><button class="btn r s" type="button" onclick="clearAdminNotificationRecipients()">پاک‌کردن انتخاب‌ها</button></div><p class="sub">فهرست کاربران به‌صورت کشویی و در دو گروه مرتب شده است. برای دیدن اعضای هر گروه، آن را باز کنید.</p><div id="adminNotifGroups">'+group('مدیران',managers)+group('اعضا',members)+'</div></div><button class="btn" id="adminNotifSendButton" onclick="sendAdminNotificationNow()">ارسال اعلان برای گیرندگان انتخاب‌شده</button>';
+}
+function toggleAdminNotificationRecipient(id,checked){
+  if(checked)adminNotificationSelected.add(id);else adminNotificationSelected.delete(id);
+  updateAdminNotificationSelectedCount();
+}
+function updateAdminNotificationSelectedCount(){
+  const el=$('adminNotifSelectedCount');if(el)el.textContent=fa(adminNotificationSelected.size)+' انتخاب‌شده';
+}
+function filterAdminNotificationUsers(){
+  const q=String($('adminNotifSearch')?.value||'').trim().toLowerCase();
+  document.querySelectorAll('[data-notif-group]').forEach(group=>{
+    let visible=0;
+    group.querySelectorAll('[data-notif-user]').forEach(row=>{
+      const show=!q||row.dataset.userName.includes(q);
+      row.style.display=show?'flex':'none';if(show)visible++;
+    });
+    group.style.display=visible?'block':'none';
+    if(q&&visible)group.open=true;
+    if(!q)group.open=false;
+  });
+}
+function selectVisibleAdminNotificationUsers(checked){
+  document.querySelectorAll('[data-notif-user]').forEach(row=>{
+    if(row.style.display==='none')return;
+    const input=row.querySelector('input[type="checkbox"]');if(!input)return;
+    input.checked=checked;
+    if(checked)adminNotificationSelected.add(input.value);else adminNotificationSelected.delete(input.value);
+  });
+  updateAdminNotificationSelectedCount();
+}
+function clearAdminNotificationRecipients(){
+  adminNotificationSelected.clear();
+  document.querySelectorAll('[data-notif-user] input[type="checkbox"]').forEach(x=>x.checked=false);
+  updateAdminNotificationSelectedCount();
+}
+async function sendAdminNotificationNow(){
+  if(!U?.is_super_admin)return toast('دسترسی مجاز نیست');
+  const title=String($('adminNotifTitle')?.value||'').trim();
+  const body=String($('adminNotifBody')?.value||'').trim();
+  const link=String($('adminNotifLink')?.value||'').trim();
+  if(!title||!body)return toast('عنوان و متن اعلان را تکمیل کنید');
+  if(!adminNotificationSelected.size)return toast('حداقل یک گیرنده انتخاب کنید');
+  if(link&&!/^https?:\/\//i.test(link))return toast('پیوند باید با https:// یا http:// شروع شود');
+  if(!confirm('اعلان برای '+fa(adminNotificationSelected.size)+' کاربر ارسال شود؟'))return;
+  const button=$('adminNotifSendButton');
+  if(button){button.disabled=true;button.textContent='در حال ارسال...';}
+  const {data,error}=await sb.rpc('send_admin_notification',{p_user_ids:[...adminNotificationSelected],p_title:title,p_body:body,p_link_url:link||null});
+  if(button){button.disabled=false;button.textContent='ارسال اعلان برای گیرندگان انتخاب‌شده';}
+  if(error){toast('ارسال ناموفق بود: '+error.message);return;}
+  toast('اعلان برای '+fa(data||0)+' کاربر ارسال شد');
+  $('adminNotifTitle').value='';$('adminNotifBody').value='';$('adminNotifLink').value='';
+  clearAdminNotificationRecipients();
+}
+
 async function toggleHelp(){
   if(helpOpen){closeM();return;}
   const ctx=guideContext();helpOpen=true;setHelpButton(true);
