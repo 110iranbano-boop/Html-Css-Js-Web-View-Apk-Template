@@ -859,30 +859,54 @@ async notifs(){
   refreshBadges();
 },
 
-async forum(loadMore=false){
-  const forumPage=loadMore?(cache.forumPage||0)+1:0;
-  const {data:topics,error}=await sb.from('forum_topics').select('*').eq('status','published').order('created_at',{ascending:false}).order('id',{ascending:false}).range(forumPage*20,forumPage*20+19);
-  if(error){$('main').innerHTML='<div class="empty">تالار بارگذاری نشد.</div>';return;}
-  cache.forumPage=forumPage;
-  const ids=(topics||[]).map(x=>x.user_id),topicIds=(topics||[]).map(x=>x.id);
-  const [authors,images,commentCounts]=await Promise.all([
+async forum(){
+  const nav=window.forumNav||(window.forumNav={circleId:null,hallId:null,discussionId:null});
+  const circlesRes=await sb.from('forum_circles').select('*').order('sort_order').order('title');
+  if(circlesRes.error){$('main').innerHTML='<div class="empty">محفل گفت‌وگو بارگذاری نشد. ابتدا Migration انجمن را در Supabase اجرا کنید.</div>';return;}
+  const circles=circlesRes.data||[],circle=circles.find(x=>x.id===nav.circleId);
+  const [hallsRes,discussionsRes]=await Promise.all([
+    circle?sb.from('forum_halls').select('*').eq('circle_id',circle.id).order('sort_order').order('title'):Promise.resolve({data:[]}),
+    nav.hallId?sb.from('forum_discussions').select('*').eq('hall_id',nav.hallId).order('sort_order').order('title'):Promise.resolve({data:[]})
+  ]);
+  const hall=(hallsRes.data||[]).find(x=>x.id===nav.hallId),discussion=(discussionsRes.data||[]).find(x=>x.id===nav.discussionId);
+  const crumbs='<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:14px"><button class="btn o s" onclick="forumBack(0)">محفل گفت‌وگو</button>'+(circle?'<span>‹</span><button class="btn o s" onclick="forumBack(1)">'+esc(circle.title)+'</button>':'')+(hall?'<span>‹</span><button class="btn o s" onclick="forumBack(2)">'+esc(hall.title)+'</button>':'')+(discussion?'<span>‹</span><b>'+esc(discussion.title)+'</b>':'')+'</div>';
+  if(!circle){
+    $('main').innerHTML='<h2 class="admin-heading">محفل گفت‌وگو</h2><p class="sub">برای ورود به گفت‌وگوها، یکی از محفل‌ها را انتخاب کنید.</p><div class="admin-groups">'+circles.map(c=>'<button class="admin-group-card" onclick="forumOpenCircle(\''+c.id+'\')"><span class="admin-group-icon">'+esc(c.icon||'💬')+'</span><strong>'+esc(c.title)+'</strong><small>'+esc(c.description||'')+'</small><b>ورود به محفل ←</b></button>').join('')+'</div>';
+    return;
+  }
+  if(!hall){
+    $('main').innerHTML=crumbs+'<h2 class="admin-heading">'+esc(circle.title)+'</h2><div class="admin-subsections">'+(hallsRes.data||[]).map(h=>'<button class="admin-sub-card" onclick="forumOpenHall(\''+h.id+'\')"><strong>'+esc(h.title)+'</strong><small>'+esc(h.description||'')+'</small><span>مشاهده گفتارها ←</span></button>').join('')+'</div>';
+    if(!(hallsRes.data||[]).length)$('main').innerHTML+='<div class="empty">تالاری برای این محفل ثبت نشده است.</div>';
+    return;
+  }
+  if(!discussion){
+    $('main').innerHTML=crumbs+'<h2 class="admin-heading">'+esc(hall.title)+'</h2><div class="admin-subsections">'+(discussionsRes.data||[]).map(d=>'<button class="admin-sub-card" onclick="forumOpenDiscussion(\''+d.id+'\')"><strong>'+esc(d.title)+'</strong><small>'+esc(d.description||'')+'</small><span>ورود به گفتار ←</span></button>').join('')+'</div>';
+    if(!(discussionsRes.data||[]).length)$('main').innerHTML+='<div class="empty">گفتاری در این تالار ثبت نشده است.</div>';
+    return;
+  }
+  const [topicsRes,staffRes]=await Promise.all([
+    sb.from('forum_topics').select('*').eq('discussion_id',discussion.id).eq('status','published').order('is_featured',{ascending:false}).order('created_at',{ascending:false}).limit(50),
+    U?sb.from('forum_staff_assignments').select('id').eq('user_id',U.id).eq('staff_role','writer'):Promise.resolve({data:[]})
+  ]);
+  if(topicsRes.error){$('main').innerHTML=crumbs+'<div class="empty">دریافت گپ‌ها ناموفق بود: '+esc(topicsRes.error.message)+'</div>';return;}
+  const topics=topicsRes.data||[],ids=topics.map(t=>t.user_id),topicIds=topics.map(t=>t.id);
+  const [authors,images,counts]=await Promise.all([
     ids.length?sb.from('forum_public_profiles').select('*').in('id',ids):Promise.resolve({data:[]}),
     topicIds.length?sb.from('forum_topic_images').select('*').in('topic_id',topicIds).order('sort_order'):Promise.resolve({data:[]}),
-    Promise.all(topicIds.map(topicId=>sb.from('forum_comments').select('id',{count:'exact',head:true}).eq('topic_id',topicId).eq('status','published').is('parent_id',null)))
+    Promise.all(topicIds.map(id=>sb.from('forum_comments').select('id',{count:'exact',head:true}).eq('topic_id',id).eq('status','published')))
   ]);
-  if(authors.error||images.error||commentCounts.some(x=>x.error)){$('main').innerHTML='<div class="empty">دریافت محتوای تالار با خطا روبه‌رو شد.</div>';return;}
-  const countMap=Object.fromEntries(topicIds.map((id,index)=>[id,commentCounts[index].count||0]));
-  const amap=Object.fromEntries((authors.data||[]).map(x=>[x.id,x]));
+  if(authors.error||images.error){$('main').innerHTML=crumbs+'<div class="empty">دریافت اطلاعات گپ‌ها با خطا روبه‌رو شد.</div>';return;}
+  const amap=Object.fromEntries((authors.data||[]).map(a=>[a.id,a]));
+  const countMap=Object.fromEntries(topicIds.map((id,i)=>[id,counts[i]?.count||0]));
   cache.forumCommentAuthors={};
-  const canCreate=!!U&&(U.is_super_admin||U.can_create_topic);
-  const cards=(topics||[]).map(t=>{
-    const a=amap[t.user_id]||{},picRows=(images.data||[]).filter(i=>i.topic_id===t.id);
-    const pics=picRows.map(i=>`<img src="${esc(sb.storage.from('forum-images').getPublicUrl(i.storage_path).data.publicUrl)}" alt="${esc(i.alt_text||'تصویر تاپیک')}" loading="lazy">`).join('');
+  const canCreate=!!U&&(U.is_super_admin||U.can_create_topic||(U.permissions||[]).includes('forum.moderate')||(staffRes.data||[]).length>0);
+  const cards=topics.map(t=>{
+    const a=amap[t.user_id]||{},picRows=(images.data||[]).filter(x=>x.topic_id===t.id);
+    const pics=picRows.map(x=>'<img src="'+esc(sb.storage.from('forum-images').getPublicUrl(x.storage_path).data.publicUrl)+'" alt="'+esc(x.alt_text||'تصویر گپ')+'" loading="lazy">').join('');
     cache['topicComments_'+t.id]={items:[],offset:0,hasMore:true,loaded:false};
-    return `<article class="card"><div class="row">${a.avatar_url?'<img src="'+esc(a.avatar_url)+'" style="width:34px;height:34px;border-radius:50%;object-fit:cover">':'<span>👤</span>'}<b>${esc(a.display_name||'عضو سیمرغ')}</b><small>${when(t.created_at)}</small></div><h2 class="topic-title">${esc(t.title)}</h2><p>${esc(t.body)}</p>${pics?'<div class="forum-images '+(picRows.length===1?'one':'multi')+'">'+pics+'</div>':''}<div class="topic-comments"><small class="sub" style="display:inline-block;margin-left:8px">${fa(countMap[t.id]||0)} پاسخ</small><button class="btn o" id="topicToggle_${t.id}" onclick="toggleTopicComments('${t.id}')">نمایش پاسخ‌ها</button><div id="topicComments_${t.id}" class="hidden"><div id="topicCommentList_${t.id}"></div><button class="btn o s hidden" id="topicMore_${t.id}" onclick="loadMoreTopicComments('${t.id}')">نمایش پاسخ‌های بیشتر</button></div>${U?'<button class="btn o s" onclick="replyForum(\''+t.id+'\',null)">ثبت پاسخ جدید</button>':''}</div>${(U&&(U.is_super_admin||(U.permissions||[]).includes('forum.moderate')))?'<button class="btn r s" onclick="hideForumTopic(\''+t.id+'\')">پنهان‌کردن تاپیک</button>':''}</article>`;
+    return '<article class="card"><div class="row">'+(a.avatar_url?'<img src="'+esc(a.avatar_url)+'" style="width:34px;height:34px;border-radius:50%;object-fit:cover">':'<span>👤</span>')+'<b>'+esc(a.display_name||'عضو سیمرغ')+'</b><small>'+when(t.created_at)+'</small>'+(t.is_featured?'<span class="badge">برگزیده</span>':'')+'</div><h3 class="topic-title">'+esc(t.title)+'</h3><p style="white-space:pre-wrap">'+esc(t.body)+'</p>'+(pics?'<div class="forum-images '+(picRows.length===1?'one':'multi')+'">'+pics+'</div>':'')+'<div class="topic-comments"><small class="sub" style="display:inline-block;margin-left:8px">'+fa(countMap[t.id]||0)+' پاسخ</small><button class="btn o s" id="topicToggle_'+t.id+'" onclick="toggleTopicComments(\''+t.id+'\')">نمایش پاسخ‌ها</button><div id="topicComments_'+t.id+'" class="hidden"><div id="topicCommentList_'+t.id+'"></div><button class="btn o s hidden" id="topicMore_'+t.id+'" onclick="loadMoreTopicComments(\''+t.id+'\')">نمایش پاسخ‌های بیشتر</button></div>'+(U?'<button class="btn o s" onclick="replyForum(\''+t.id+'\',null)">ثبت پاسخ</button>':'')+'</div>'+(U&&(U.is_super_admin||(U.permissions||[]).includes('forum.moderate'))?'<button class="btn r s" onclick="toggleForumTopicStatus(\''+t.id+'\',\'inactive\')">غیرفعال‌سازی گپ</button>':'')+'</article>';
   }).join('');
-  const intro=forumPage===0?(canCreate?'<button class="btn" onclick="newForumTopic()">+ ایجاد تاپیک جدید</button>':!U?'<div class="card"><p>برای ایجاد تاپیک یا ثبت دیدگاه وارد حساب شوید.</p><button class="btn o" onclick="requireLogin()">ورود یا ثبت‌نام</button></div>':'<p class="sub">برای ایجاد تاپیک باید مجوز مدیر تالار را داشته باشید.</p>'):'';
-  $('main').innerHTML=(loadMore?$('main').innerHTML.replace($('forumMore')?.outerHTML||'',''):intro)+cards+(topics&&topics.length===20?'<button id="forumMore" class="btn o" onclick="forum(true)">نمایش تاپیک‌های بیشتر</button>':'');
+  $('main').innerHTML=crumbs+'<h2 class="admin-heading">'+esc(discussion.title)+'</h2><p class="sub">'+esc(discussion.description||'')+'</p>'+(canCreate?'<button class="btn" onclick="newForumTopic(\''+discussion.id+'\')">+ ایجاد گپ</button>':!U?'<div class="card"><p>برای مشارکت در محفل گفت‌وگو وارد حساب کاربری شوید.</p><button class="btn o" onclick="requireLogin()">ورود یا ثبت‌نام</button></div>':'<p class="sub">برای ایجاد گپ در این گفتار مجوز لازم است.</p>')+(cards||'<div class="empty">هنوز گپی در این گفتار ثبت نشده است.</div>');
 },
 async contact(){await renderContactPage();},
  async admin(){
