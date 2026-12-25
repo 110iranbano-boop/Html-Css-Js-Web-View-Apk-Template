@@ -1609,22 +1609,43 @@ async function setUserSuspension(id){const is_suspended=$('suspend_'+id).checked
 
 async function renderForumRequestsAdmin(){
  const root=!!U.is_super_admin;
- const [req,circles,halls,discussions,inactive,topics,reports]=await Promise.all([
+ const [req,circles,halls,discussions,inactive,topics,reports,staffAssignments]=await Promise.all([
   root?sb.from('forum_manager_requests').select('*').order('created_at',{ascending:false}).limit(100):sb.from('forum_manager_requests').select('*').eq('requester_id',U.id).order('created_at',{ascending:false}).limit(50),
   sb.from('forum_circles').select('id,title').order('sort_order'),
   sb.from('forum_halls').select('id,title,circle_id').order('sort_order'),
   sb.from('forum_discussions').select('id,title,hall_id').order('sort_order'),
   sb.from('forum_topics').select('id,title,discussion_id,created_at').eq('is_active',false).order('updated_at',{ascending:false}).limit(100),
-  sb.from('forum_topics').select('id,title').in('status',['published','locked']).eq('is_active',true).order('created_at',{ascending:false}).limit(100),
-  sb.from('forum_reports').select('*').order('created_at',{ascending:false}).limit(100)
+  sb.from('forum_topics').select('id,title,discussion_id').in('status',['published','locked']).eq('is_active',true).order('created_at',{ascending:false}).limit(100),
+  sb.from('forum_reports').select('*').order('created_at',{ascending:false}).limit(100),
+  sb.from('forum_staff_assignments').select('staff_role,scope_type,scope_id,permissions').eq('user_id',U.id)
  ]);
  if(req.error)return '<div class="empty">دریافت درخواست‌ها ناموفق بود: '+esc(req.error.message)+'</div>';
  const targetIds=[...new Set((req.data||[]).map(x=>x.target_user_id).filter(Boolean))];
  const targetProfiles=root&&targetIds.length?await sb.from('profiles').select('id,display_name,username').in('id',targetIds):{data:[]};
  const targetMap=Object.fromEntries((targetProfiles.data||[]).map(x=>[x.id,x]));
- const scopeOptions='<option value="">انتخاب محدوده</option><optgroup label="محفل‌ها">'+(circles.data||[]).map(x=>'<option value="circle|'+x.id+'">'+esc(x.title)+'</option>').join('')+'</optgroup><optgroup label="تالارها">'+(halls.data||[]).map(x=>'<option value="hall|'+x.id+'">'+esc(x.title)+'</option>').join('')+'</optgroup><optgroup label="گفتارها">'+(discussions.data||[]).map(x=>'<option value="discussion|'+x.id+'">'+esc(x.title)+'</option>').join('')+'</optgroup><optgroup label="گپ‌ها">'+(topics.data||[]).map(x=>'<option value="topic|'+x.id+'">'+esc(x.title)+'</option>').join('')+'</optgroup>';
+ const staffRows=staffAssignments.data||[];
+ const moderators=staffRows.filter(x=>x.staff_role==='moderator');
+ const inScope=(type,id)=>{
+  for(const a of moderators){
+   if(type==='circle'&&a.scope_type==='circle'&&a.scope_id===id)return true;
+   if(type==='hall'){
+    const h=(halls.data||[]).find(x=>x.id===id);
+    if(h&&((a.scope_type==='circle'&&a.scope_id===h.circle_id)||(a.scope_type==='hall'&&a.scope_id===id)))return true;
+   }
+   if(type==='discussion'){
+    const d=(discussions.data||[]).find(x=>x.id===id),h=d&&(halls.data||[]).find(x=>x.id===d.hall_id);
+    if(d&&((a.scope_type==='circle'&&h&&a.scope_id===h.circle_id)||(a.scope_type==='hall'&&a.scope_id===d.hall_id)||(a.scope_type==='discussion'&&a.scope_id===id)))return true;
+   }
+   if(type==='topic'){
+    const t=(topics.data||[]).find(x=>x.id===id),d=t&&(discussions.data||[]).find(x=>x.id===t.discussion_id),h=d&&(halls.data||[]).find(x=>x.id===d.hall_id);
+    if(t&&((a.scope_type==='circle'&&h&&a.scope_id===h.circle_id)||(a.scope_type==='hall'&&d&&a.scope_id===d.hall_id)||(a.scope_type==='discussion'&&d&&a.scope_id===d.id)||(a.scope_type==='topic'&&a.scope_id===id)))return true;
+   }
+  }
+  return false;
+ };
+ const scopeOptions='<option value="">انتخاب محدوده</option><optgroup label="محفل‌ها">'+(circles.data||[]).filter(x=>root||inScope('circle',x.id)).map(x=>'<option value="circle|'+x.id+'">'+esc(x.title)+'</option>').join('')+'</optgroup><optgroup label="تالارها">'+(halls.data||[]).filter(x=>root||inScope('hall',x.id)).map(x=>'<option value="hall|'+x.id+'">'+esc(x.title)+'</option>').join('')+'</optgroup><optgroup label="گفتارها">'+(discussions.data||[]).filter(x=>root||inScope('discussion',x.id)).map(x=>'<option value="discussion|'+x.id+'">'+esc(x.title)+'</option>').join('')+'</optgroup><optgroup label="گپ‌ها">'+(topics.data||[]).filter(x=>root||inScope('topic',x.id)).map(x=>'<option value="topic|'+x.id+'">'+esc(x.title)+'</option>').join('')+'</optgroup>';
  let form='';
- if(!root&&(U.permissions||[]).includes('forum.moderate')){
+ if(!root&&moderators.length){
   form='<div class="card"><h3>ثبت درخواست برای مدیر ارشد</h3><label>نوع درخواست</label><select id="forumReqType" onchange="document.getElementById(\'forumReqTargetWrap\').style.display=this.value===\'other\'?\'none\':\'block\'"><option value="assistant_moderator">اعطای مجوز دستیار ناظر</option><option value="writer">اعطای مجوز نویسنده</option><option value="other">سایر درخواست‌ها</option></select><div id="forumReqTargetWrap"><label>نام کاربری یا شماره تماس کاربر</label><input id="forumReqIdentifier" autocomplete="off" placeholder="نام کاربری یا شماره تماس"></div><label>محدوده فعالیت</label><select id="forumReqScope">'+scopeOptions+'</select><div id="forumReqPerms"><p class="sub">مجوزهای پیشنهادی دستیار ناظر</p>'+[['manage_topics','مدیریت و فعال/غیرفعال‌سازی گپ‌ها'],['manage_visibility','مدیریت نمایش گپ‌ها و گفتارها'],['manage_reply_permissions','مدیریت قابلیت پاسخ‌دادن'],['manage_discussions','مدیریت گفتارها'],['manage_halls','مدیریت تالارها'],['review_reports','بررسی گزارش‌ها'],['delete_replies','حذف پاسخ‌ها']].map(x=>'<label style="display:block"><input type="checkbox" name="forumReqPerm" value="'+x[0]+'"> '+x[1]+'</label>').join('')+'</div><label>شرح درخواست و وظایف</label><textarea id="forumReqDesc" rows="3"></textarea><button class="btn" onclick="submitForumManagerRequest()">ارسال درخواست</button></div>';
  }
  const rows=(req.data||[]).map(r=>'<div class="card"><div class="row"><b>'+({assistant_moderator:'دستیار ناظر',writer:'نویسنده',other:'سایر درخواست‌ها'}[r.request_type]||r.request_type)+'</b><span class="badge">'+({pending:'در انتظار بررسی',approved:'تأییدشده',rejected:'ردشده'}[r.status]||r.status)+'</span></div><p>شناسه درخواست: '+esc(r.id)+'</p><p>کاربر هدف: '+esc(targetMap[r.target_user_id]?.display_name||'—')+(targetMap[r.target_user_id]?.username?' · @'+esc(targetMap[r.target_user_id].username):'')+'</p><p>'+esc(r.description)+'</p><small>'+when(r.created_at)+'</small>'+(r.review_note?'<p>یادداشت مدیر: '+esc(r.review_note)+'</p>':'')+(root&&r.status==='pending'?'<label>مجوزهای نهایی دستیار (با کاما جدا کنید)</label><input id="forumReviewPerms_'+r.id+'" value="'+esc((r.requested_permissions||[]).join(','))+'"><label>یادداشت تصمیم</label><input id="forumReviewNote_'+r.id+'" placeholder="توضیح یا دلیل تصمیم"><button class="btn s" onclick="reviewForumManagerRequest(\''+r.id+'\',\'approved\')">تأیید و اعمال</button> <button class="btn r s" onclick="reviewForumManagerRequest(\''+r.id+'\',\'rejected\')">رد درخواست</button>':'')+'</div>').join('');
