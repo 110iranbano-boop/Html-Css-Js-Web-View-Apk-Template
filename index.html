@@ -678,9 +678,9 @@ const list=(a,empty)=>a.length?a:`<div class="empty">${empty}</div>`;
 /* ---------- صفحه‌ها ---------- */
 const R={
 home(){
-  const S=[['cafe','cafe','کافه و خوراکی'],['events','events','رویدادها'],['forum','forum','تالار گفت‌وگو'],['library','library','بخش کتاب'],['art','art','فروشگاه سیمرغ'],['contact','message-circle','ارتباط با مدیران']];
+  const S=[['cafe','cafe','کافه و خوراکی'],['events','events','رویدادها'],['forum','forum','تالار گفت‌وگو'],['library','library','بخش کتاب'],['art','store','فروشگاه سیمرغ'],['contact','contact','ارتباط با مدیران']];
   const seg=S.map(([k,i,t],n)=>{const a=n*2*Math.PI/S.length-Math.PI/2;
-    return `<button class="seg" style="left:${50-37*Math.cos(a)}%;top:${50+37*Math.sin(a)}%" onclick="${k==='request'?"go('library','request')":`go('${k}')`}">${k==='contact'?'💬':ic(i)}${t}</button>`}).join('');
+    return `<button class="seg" style="left:${50-37*Math.cos(a)}%;top:${50+37*Math.sin(a)}%" onclick="${k==='request'?"go('library','request')":`go('${k}')`}">${ic(i)}${t}</button>`}).join('');
   $('main').innerHTML=`<div class="brand"><img class="lg" src="img/logo-512.png" alt=""><div class="name">سیمرغ</div><p>فرهنگ، هنر، کتاب و تجربه</p></div>
   <div class="wheel"><div class="core"><img src="img/logo-512.png" alt=""></div>${seg}</div><div class="tag">جایی برای رویاها، کتاب‌ها و هنر…</div>`;
 },
