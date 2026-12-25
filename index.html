@@ -885,7 +885,7 @@ async forum(){
     return;
   }
   const [topicsRes,staffRes]=await Promise.all([
-    sb.from('forum_topics').select('*').eq('discussion_id',discussion.id).eq('status','published').order('is_featured',{ascending:false}).order('created_at',{ascending:false}).limit(50),
+    sb.from('forum_topics').select('*').eq('discussion_id',discussion.id).in('status',['published','locked']).eq('is_active',true).order('is_featured',{ascending:false}).order('created_at',{ascending:false}).limit(50),
     U?sb.from('forum_staff_assignments').select('staff_role,permissions,scope_type,scope_id').eq('user_id',U.id):Promise.resolve({data:[]})
   ]);
   if(topicsRes.error){$('main').innerHTML=crumbs+'<div class="empty">دریافت گپ‌ها ناموفق بود: '+esc(topicsRes.error.message)+'</div>';return;}
@@ -1614,8 +1614,8 @@ async function renderForumRequestsAdmin(){
   sb.from('forum_circles').select('id,title').order('sort_order'),
   sb.from('forum_halls').select('id,title,circle_id').order('sort_order'),
   sb.from('forum_discussions').select('id,title,hall_id').order('sort_order'),
-  sb.from('forum_topics').select('id,title,discussion_id,created_at').eq('status','inactive').order('updated_at',{ascending:false}).limit(100),
-  sb.from('forum_topics').select('id,title').eq('status','published').order('created_at',{ascending:false}).limit(100),
+  sb.from('forum_topics').select('id,title,discussion_id,created_at').eq('is_active',false).order('updated_at',{ascending:false}).limit(100),
+  sb.from('forum_topics').select('id,title').in('status',['published','locked']).eq('is_active',true).order('created_at',{ascending:false}).limit(100),
   sb.from('forum_reports').select('*').order('created_at',{ascending:false}).limit(100)
  ]);
  if(req.error)return '<div class="empty">دریافت درخواست‌ها ناموفق بود: '+esc(req.error.message)+'</div>';
@@ -1702,11 +1702,11 @@ function forumOpenDiscussion(id){window.forumNav.discussionId=id;go('forum');}
 async function toggleForumTopicVisibility(id,visible){if(!requireLogin())return;const {error}=await sb.from('forum_topics').update({is_visible:visible}).eq('id',id);if(error)return toast(error.message);toast(visible?'گپ نمایش داده شد':'گپ مخفی شد');go('forum');}
 async function toggleForumTopicStatus(id,status){
  if(!requireLogin())return;
- const next=status==='inactive'?'inactive':'published';
- if(!confirm(next==='inactive'?'این گپ غیرفعال شود؟':'گپ دوباره فعال شود؟'))return;
- const {error}=await sb.from('forum_topics').update({status:next}).eq('id',id);
+ const active=status!=='inactive';
+ if(!confirm(active?'این گپ دوباره فعال شود؟':'این گپ غیرفعال شود؟'))return;
+ const {error}=await sb.from('forum_topics').update({is_active:active}).eq('id',id);
  if(error)return toast(error.message);
- toast(next==='inactive'?'گپ غیرفعال شد':'گپ فعال شد');go('forum');
+ toast(active?'گپ دوباره فعال شد':'گپ غیرفعال شد');go('forum');
 }
 function parseForumNumbers(v){return (v||'').split(',').map(x=>Number(x.trim())).filter(x=>Number.isInteger(x)&&x>0)}
 function parseForumIds(v){return (v||'').split(',').map(x=>x.trim()).filter(Boolean)}
