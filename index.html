@@ -1601,21 +1601,41 @@ async function saveUserPermission(id,key){const a=['view','create','update','del
 async function setForumPermission(id){const can_create_topic=$('topic_'+id).checked;if(can_create_topic){const {error}=await sb.from('forum_permissions').upsert({user_id:id,can_create_topic,granted_by:U.id},{onConflict:'user_id'});if(error)return toast(error.message)}else{const {error}=await sb.from('forum_permissions').delete().eq('user_id',id);if(error)return toast(error.message)}toast('مجوز تالار ذخیره شد')}
 async function setUserSuspension(id){const is_suspended=$('suspend_'+id).checked;const {error}=await sb.from('profiles').update({is_suspended,suspension_reason:is_suspended?'تعلیق توسط مدیریت':null,suspended_at:is_suspended?new Date().toISOString():null}).eq('id',id);if(error)return toast(error.message);toast('وضعیت حساب ذخیره شد')}
 
-function newForumTopic(){if(!requireLogin())return;openM('<h3 style="color:var(--gold2)">تاپیک جدید</h3><label>عنوان</label><input id="forumTitle" maxlength="200"><label>متن</label><textarea id="forumBody" rows="5"></textarea><label>تصاویر (اختیاری)</label><input id="forumFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple><button class="btn" onclick="submitForumTopic()">انتشار</button><button class="btn o" onclick="closeM()">انصراف</button>')}
-async function submitForumTopic(){
-  if(!requireLogin())return;
-  const title=$("forumTitle").value.trim(),body=$("forumBody").value.trim(),files=[...($("forumFiles").files||[])];
-  if(title.length<3||!body)return toast("عنوان و متن تاپیک را کامل کنید");
-  if(files.length>5)return toast("حداکثر ۵ تصویر مجاز است");
-  const {data:topic,error}=await sb.from("forum_topics").insert({user_id:U.id,title,body}).select().single();
-  if(error)return toast(error.message);
-  for(const file of files){
-    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024){toast("فقط JPG، PNG یا WEBP تا ۵ مگابایت مجاز است");continue}
-    const path=U.id+"/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-    const up=await sb.storage.from("forum-images").upload(path,file,{upsert:false});
-    if(!up.error){const ins=await sb.from("forum_topic_images").insert({topic_id:topic.id,storage_path:path,alt_text:file.name});if(ins.error)console.error(ins.error)}
-  }
-  closeM();toast("تاپیک منتشر شد");go("forum");
+function forumBack(level){const n=window.forumNav||(window.forumNav={});if(level===0){n.circleId=null;n.hallId=null;n.discussionId=null;}else if(level===1){n.hallId=null;n.discussionId=null;}else{n.discussionId=null;}go('forum');}
+function forumOpenCircle(id){window.forumNav={circleId:id,hallId:null,discussionId:null};go('forum');}
+function forumOpenHall(id){window.forumNav.hallId=id;window.forumNav.discussionId=null;go('forum');}
+function forumOpenDiscussion(id){window.forumNav.discussionId=id;go('forum');}
+async function toggleForumTopicStatus(id,status){
+ if(!requireLogin())return;
+ const next=status==='inactive'?'inactive':'published';
+ if(!confirm(next==='inactive'?'این گپ غیرفعال شود؟':'گپ دوباره فعال شود؟'))return;
+ const {error}=await sb.from('forum_topics').update({status:next}).eq('id',id);
+ if(error)return toast(error.message);
+ toast(next==='inactive'?'گپ غیرفعال شد':'گپ فعال شد');go('forum');
+}
+function newForumTopic(discussionId){
+ if(!requireLogin())return;
+ openM('<h3 style="color:var(--gold2)">ایجاد گپ جدید</h3><label>عنوان گپ</label><input id="forumTitle" maxlength="200"><label>متن</label><textarea id="forumBody" rows="5"></textarea><label>سطح مشاهده</label><select id="forumAccessMode"><option value="inherit">مطابق دسترسی گفتار</option><option value="public">همه اعضای مجاز</option><option value="managers">مدیران</option></select><label><input id="forumReplyEnabled" type="checkbox" checked> امکان پاسخ‌دادن فعال باشد</label><label>چه کسانی بتوانند پاسخ دهند؟</label><select id="forumReplyMode"><option value="inherit">مطابق دسترسی گفتار</option><option value="public">همه اعضای مجاز</option><option value="managers">مدیران</option><option value="disabled">غیرفعال</option></select><label>تصاویر (اختیاری)</label><input id="forumFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple><button class="btn" onclick="submitForumTopic(\''+discussionId+'\')">انتشار گپ</button><button class="btn o" onclick="closeM()">انصراف</button>');
+}
+async function submitForumTopic(discussionId){
+ if(!requireLogin())return;
+ const title=$('forumTitle').value.trim(),body=$('forumBody').value.trim(),files=[...($('forumFiles').files||[])];
+ if(title.length<3||!body)return toast('عنوان و متن گپ را کامل کنید');
+ if(files.length>5)return toast('حداکثر ۵ تصویر مجاز است');
+ const {data:topicId,error}=await sb.rpc('forum_create_discussion_topic',{
+  p_discussion_id:discussionId,p_title:title,p_body:body,
+  p_access_mode:$('forumAccessMode').value,p_allowed_level_ids:[],p_allowed_user_ids:[],
+  p_reply_enabled:$('forumReplyEnabled').checked,p_reply_mode:$('forumReplyMode').value,
+  p_reply_level_ids:[],p_reply_user_ids:[]
+ });
+ if(error)return toast(error.message);
+ for(const file of files){
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){toast('فقط JPG، PNG یا WEBP تا ۵ مگابایت مجاز است');continue}
+  const path=U.id+'/'+Date.now()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+  const up=await sb.storage.from('forum-images').upload(path,file,{upsert:false});
+  if(!up.error){const ins=await sb.from('forum_topic_images').insert({topic_id:topicId,storage_path:path,alt_text:file.name});if(ins.error)console.error(ins.error)}
+ }
+ closeM();toast('گپ منتشر شد');go('forum');
 }
 function replyForum(topicId,parentId){if(!requireLogin())return;openM('<h3 style="color:var(--gold2)">ثبت نظر</h3><textarea id="forumComment" rows="4" placeholder="متن دیدگاه"></textarea><button class="btn" onclick="submitForumComment(\''+topicId+'\', '+(parentId?"\'"+parentId+"\'":"null")+')">ارسال</button><button class="btn o" onclick="closeM()">انصراف</button>')}
 async function submitForumComment(topicId,parentId){if(!requireLogin())return;const body=$("forumComment").value.trim();if(!body)return toast("متن دیدگاه را وارد کنید");const {error}=await sb.from("forum_comments").insert({topic_id:topicId,user_id:U.id,parent_id:parentId,body});if(error)return toast(error.message);closeM();toast("دیدگاه ثبت شد");go("forum")}
