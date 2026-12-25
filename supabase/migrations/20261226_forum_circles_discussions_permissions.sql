@@ -68,6 +68,7 @@ create table if not exists public.forum_discussions (
 alter table public.forum_topics
   add column if not exists discussion_id uuid references public.forum_discussions(id) on delete set null,
   add column if not exists is_featured boolean not null default false,
+  add column if not exists is_active boolean not null default true,
   add column if not exists is_visible boolean not null default true,
   add column if not exists access_mode text not null default 'inherit',
   add column if not exists allowed_level_ids bigint[] not null default '{}',
@@ -390,14 +391,14 @@ returns boolean language sql stable security definer set search_path=public as $
     join public.forum_discussions d on d.id=t.discussion_id
     join public.forum_halls h on h.id=d.hall_id
     join public.forum_circles c on c.id=h.circle_id
-    where t.id=p_id and t.status='published' and t.is_visible
+    where t.id=p_id and t.status in ('published','locked') and t.is_active and t.is_visible
       and d.is_visible and h.is_visible and c.is_visible
       and public.forum_user_matches(c.access_mode,c.allowed_level_ids,c.allowed_user_ids)
       and public.forum_user_matches(h.access_mode,h.allowed_level_ids,h.allowed_user_ids)
       and public.forum_user_matches(d.access_mode,d.allowed_level_ids,d.allowed_user_ids)
       and (t.access_mode='inherit' or public.forum_user_matches(t.access_mode,t.allowed_level_ids,t.allowed_user_ids)))
     or public.forum_user_assigned_to_node('topic',p_id)
-    or (exists(select 1 from public.forum_topics t where t.id=p_id and t.status='published')
+    or (exists(select 1 from public.forum_topics t where t.id=p_id and t.status in ('published','locked'))
         and (public.is_super_admin() or has_permission('forum.moderate','view')));
 $$;
 
@@ -407,7 +408,7 @@ returns boolean language sql stable security definer set search_path=public as $
     join public.forum_discussions d on d.id=t.discussion_id
     join public.forum_halls h on h.id=d.hall_id
     join public.forum_circles c on c.id=h.circle_id
-    where t.id=p_id and t.status='published' and t.is_visible
+    where t.id=p_id and t.status='published' and t.is_active and t.is_visible
       and c.reply_enabled and h.reply_enabled and d.reply_enabled and t.reply_enabled
       and c.reply_mode<>'disabled' and h.reply_mode<>'disabled'
       and d.reply_mode<>'disabled' and t.reply_mode<>'disabled'
