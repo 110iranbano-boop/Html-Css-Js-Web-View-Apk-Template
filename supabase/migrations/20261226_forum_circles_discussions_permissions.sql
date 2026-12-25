@@ -360,8 +360,8 @@ drop policy if exists "forum topics moderators delete" on public.forum_topics;
 drop policy if exists "forum topics moderators update" on public.forum_topics;
 create policy forum_topics_staff_update on public.forum_topics
 for update to authenticated
-using (has_permission('forum.moderate','update') or public.forum_has_staff_permission('manage_topics','topic',id))
-with check (has_permission('forum.moderate','update') or public.forum_has_staff_permission('manage_topics','topic',id));
+using (has_permission('forum.moderate','update') or public.forum_has_staff_permission('manage_topics','topic',id) or public.forum_has_staff_permission('manage_visibility','topic',id) or public.forum_has_staff_permission('manage_reply_permissions','topic',id))
+with check (has_permission('forum.moderate','update') or public.forum_has_staff_permission('manage_topics','topic',id) or public.forum_has_staff_permission('manage_visibility','topic',id) or public.forum_has_staff_permission('manage_reply_permissions','topic',id));
 
 -- Assistant moderators receive only the explicitly granted operations.
 drop policy if exists forum_comments_owner_delete on public.forum_comments;
@@ -414,11 +414,27 @@ begin
     end if;
   elsif not public.is_super_admin() and not has_permission('forum.manage','update')
      and (has_permission('forum.moderate','update')
-       or public.forum_has_staff_permission('manage_topics','topic',old.id)) then
+       or public.forum_has_staff_permission('manage_topics','topic',old.id)
+       or public.forum_has_staff_permission('manage_visibility','topic',old.id)
+       or public.forum_has_staff_permission('manage_reply_permissions','topic',old.id)) then
     if new.user_id is distinct from old.user_id or new.title is distinct from old.title
        or new.body is distinct from old.body or new.discussion_id is distinct from old.discussion_id
        or new.is_featured is distinct from old.is_featured then
-      raise exception 'ناظر فقط مجاز به مدیریت وضعیت، نمایش و پاسخ‌گویی گپ است';
+      raise exception 'این مجوز اجازه ویرایش عنوان یا متن گپ را نمی‌دهد';
+    end if;
+    if not (has_permission('forum.moderate','update') or public.forum_has_staff_permission('manage_topics','topic',old.id))
+       and (new.status is distinct from old.status) then
+      raise exception 'مجوز تغییر وضعیت گپ را ندارید';
+    end if;
+    if not (has_permission('forum.moderate','update') or public.forum_has_staff_permission('manage_topics','topic',old.id) or public.forum_has_staff_permission('manage_visibility','topic',old.id))
+       and (new.is_visible is distinct from old.is_visible or new.access_mode is distinct from old.access_mode
+         or new.allowed_level_ids is distinct from old.allowed_level_ids or new.allowed_user_ids is distinct from old.allowed_user_ids) then
+      raise exception 'مجوز مدیریت نمایش گپ را ندارید';
+    end if;
+    if not (has_permission('forum.moderate','update') or public.forum_has_staff_permission('manage_topics','topic',old.id) or public.forum_has_staff_permission('manage_reply_permissions','topic',old.id))
+       and (new.reply_enabled is distinct from old.reply_enabled or new.reply_mode is distinct from old.reply_mode
+         or new.reply_level_ids is distinct from old.reply_level_ids or new.reply_user_ids is distinct from old.reply_user_ids) then
+      raise exception 'مجوز مدیریت پاسخ‌گویی گپ را ندارید';
     end if;
   end if;
   return new;
@@ -541,6 +557,58 @@ begin
 end;
 $$;
 
+create or replace function public.guard_forum_hall_update()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+ if public.is_super_admin() or has_permission('forum.manage','update') then return new; end if;
+ if not public.forum_has_staff_permission('manage_halls','hall',old.id)
+    and (new.circle_id is distinct from old.circle_id or new.slug is distinct from old.slug
+      or new.title is distinct from old.title or new.description is distinct from old.description
+      or new.icon is distinct from old.icon or new.sort_order is distinct from old.sort_order) then
+   raise exception 'مجوز مدیریت ساختار تالار را ندارید';
+ end if;
+ if not (public.forum_has_staff_permission('manage_halls','hall',old.id) or public.forum_has_staff_permission('manage_visibility','hall',old.id))
+    and (new.is_visible is distinct from old.is_visible or new.access_mode is distinct from old.access_mode
+      or new.allowed_level_ids is distinct from old.allowed_level_ids or new.allowed_user_ids is distinct from old.allowed_user_ids) then
+   raise exception 'مجوز مدیریت نمایش تالار را ندارید';
+ end if;
+ if not (public.forum_has_staff_permission('manage_halls','hall',old.id) or public.forum_has_staff_permission('manage_reply_permissions','hall',old.id))
+    and (new.reply_enabled is distinct from old.reply_enabled or new.reply_mode is distinct from old.reply_mode
+      or new.reply_level_ids is distinct from old.reply_level_ids or new.reply_user_ids is distinct from old.reply_user_ids) then
+   raise exception 'مجوز مدیریت پاسخ‌گویی تالار را ندارید';
+ end if;
+ return new;
+end; $$;
+drop trigger if exists forum_halls_update_guard on public.forum_halls;
+create trigger forum_halls_update_guard before update on public.forum_halls
+for each row execute function public.guard_forum_hall_update();
+
+create or replace function public.guard_forum_discussion_update()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+ if public.is_super_admin() or has_permission('forum.manage','update') then return new; end if;
+ if not public.forum_has_staff_permission('manage_discussions','discussion',old.id)
+    and (new.hall_id is distinct from old.hall_id or new.slug is distinct from old.slug
+      or new.title is distinct from old.title or new.description is distinct from old.description
+      or new.sort_order is distinct from old.sort_order) then
+   raise exception 'مجوز مدیریت ساختار گفتار را ندارید';
+ end if;
+ if not (public.forum_has_staff_permission('manage_discussions','discussion',old.id) or public.forum_has_staff_permission('manage_visibility','discussion',old.id))
+    and (new.is_visible is distinct from old.is_visible or new.access_mode is distinct from old.access_mode
+      or new.allowed_level_ids is distinct from old.allowed_level_ids or new.allowed_user_ids is distinct from old.allowed_user_ids) then
+   raise exception 'مجوز مدیریت نمایش گفتار را ندارید';
+ end if;
+ if not (public.forum_has_staff_permission('manage_discussions','discussion',old.id) or public.forum_has_staff_permission('manage_reply_permissions','discussion',old.id))
+    and (new.reply_enabled is distinct from old.reply_enabled or new.reply_mode is distinct from old.reply_mode
+      or new.reply_level_ids is distinct from old.reply_level_ids or new.reply_user_ids is distinct from old.reply_user_ids) then
+   raise exception 'مجوز مدیریت پاسخ‌گویی گفتار را ندارید';
+ end if;
+ return new;
+end; $$;
+drop trigger if exists forum_discussions_update_guard on public.forum_discussions;
+create trigger forum_discussions_update_guard before update on public.forum_discussions
+for each row execute function public.guard_forum_discussion_update();
+
 -- RLS for the new hierarchy and request/assignment data.
 alter table public.forum_circles enable row level security;
 alter table public.forum_halls enable row level security;
@@ -571,8 +639,14 @@ create policy forum_halls_manage on public.forum_halls for all to authenticated
 using (public.is_super_admin()) with check (public.is_super_admin());
 drop policy if exists forum_halls_assistant_update on public.forum_halls;
 create policy forum_halls_assistant_update on public.forum_halls for update to authenticated
-using (public.forum_has_staff_permission('manage_halls','hall',id))
-with check (public.forum_has_staff_permission('manage_halls','hall',id));
+using (public.forum_has_staff_permission('manage_halls','hall',id) or public.forum_has_staff_permission('manage_visibility','hall',id) or public.forum_has_staff_permission('manage_reply_permissions','hall',id))
+with check (public.forum_has_staff_permission('manage_halls','hall',id) or public.forum_has_staff_permission('manage_visibility','hall',id) or public.forum_has_staff_permission('manage_reply_permissions','hall',id));
+drop policy if exists forum_halls_assistant_insert on public.forum_halls;
+create policy forum_halls_assistant_insert on public.forum_halls for insert to authenticated
+with check (public.forum_has_staff_permission('manage_halls','circle',circle_id));
+drop policy if exists forum_halls_assistant_delete on public.forum_halls;
+create policy forum_halls_assistant_delete on public.forum_halls for delete to authenticated
+using (public.forum_has_staff_permission('manage_halls','hall',id));
 
 drop policy if exists forum_discussions_read on public.forum_discussions;
 create policy forum_discussions_read on public.forum_discussions for select to anon,authenticated
@@ -582,8 +656,14 @@ create policy forum_discussions_manage on public.forum_discussions for all to au
 using (public.is_super_admin()) with check (public.is_super_admin());
 drop policy if exists forum_discussions_assistant_update on public.forum_discussions;
 create policy forum_discussions_assistant_update on public.forum_discussions for update to authenticated
-using (public.forum_has_staff_permission('manage_discussions','discussion',id))
-with check (public.forum_has_staff_permission('manage_discussions','discussion',id));
+using (public.forum_has_staff_permission('manage_discussions','discussion',id) or public.forum_has_staff_permission('manage_visibility','discussion',id) or public.forum_has_staff_permission('manage_reply_permissions','discussion',id))
+with check (public.forum_has_staff_permission('manage_discussions','discussion',id) or public.forum_has_staff_permission('manage_visibility','discussion',id) or public.forum_has_staff_permission('manage_reply_permissions','discussion',id));
+drop policy if exists forum_discussions_assistant_insert on public.forum_discussions;
+create policy forum_discussions_assistant_insert on public.forum_discussions for insert to authenticated
+with check (public.forum_has_staff_permission('manage_discussions','hall',hall_id));
+drop policy if exists forum_discussions_assistant_delete on public.forum_discussions;
+create policy forum_discussions_assistant_delete on public.forum_discussions for delete to authenticated
+using (public.forum_has_staff_permission('manage_discussions','discussion',id));
 
 drop policy if exists forum_staff_read_self_admin on public.forum_staff_assignments;
 create policy forum_staff_read_self_admin on public.forum_staff_assignments for select to authenticated
