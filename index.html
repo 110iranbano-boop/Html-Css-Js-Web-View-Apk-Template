@@ -899,7 +899,7 @@ async forum(){
   const amap=Object.fromEntries((authors.data||[]).map(a=>[a.id,a]));
   const countMap=Object.fromEntries(topicIds.map((id,i)=>[id,counts[i]?.count||0]));
   cache.forumCommentAuthors={};
-  const canCreate=!!U&&(U.is_super_admin||U.can_create_topic||(U.permissions||[]).includes('forum.moderate')||(staffRes.data||[]).length>0);
+  const canCreate=!!U&&(U.is_super_admin||U.can_create_topic||(staffRes.data||[]).length>0);
   const cards=topics.map(t=>{
     const a=amap[t.user_id]||{},picRows=(images.data||[]).filter(x=>x.topic_id===t.id);
     const pics=picRows.map(x=>'<img src="'+esc(sb.storage.from('forum-images').getPublicUrl(x.storage_path).data.publicUrl)+'" alt="'+esc(x.alt_text||'تصویر گپ')+'" loading="lazy">').join('');
@@ -938,6 +938,8 @@ async contact(){await renderContactPage();},
   const head='<div class="admin-section-head"><button class="admin-back" onclick="admTab=\'\';go(\'admin\')">← بازگشت به '+currentGroup.title+'</button><strong>'+currentItem[1]+'</strong><button class="admin-back" onclick="admGroup=\'\';admTab=\'\';go(\'admin\')">همه بخش‌ها</button></div>';
   let body='';
   if(admTab==='sendNotifications'){body=await renderAdminNotificationComposer();}
+  else if(admTab==='forumRequests'){body=await renderForumRequestsAdmin();}
+  else if(admTab==='forumStructure'){body=await renderForumStructureAdmin();}
   else if(admTab==='forumRequests'){body=await renderForumRequestsAdmin();}
   else if(admTab==='forumStructure'){body=await renderForumStructureAdmin();}
   else if(admTab==='contactInbox'){body=await renderContactInbox();}
