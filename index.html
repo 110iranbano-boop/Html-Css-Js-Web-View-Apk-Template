@@ -1615,6 +1615,9 @@ async function renderForumRequestsAdmin(){
   sb.from('forum_topics').select('id,title,discussion_id,created_at').eq('status','inactive').order('updated_at',{ascending:false}).limit(100)
  ]);
  if(req.error)return '<div class="empty">دریافت درخواست‌ها ناموفق بود: '+esc(req.error.message)+'</div>';
+ const targetIds=[...new Set((req.data||[]).map(x=>x.target_user_id).filter(Boolean))];
+ const targetProfiles=root&&targetIds.length?await sb.from('profiles').select('id,display_name,username').in('id',targetIds):{data:[]};
+ const targetMap=Object.fromEntries((targetProfiles.data||[]).map(x=>[x.id,x]));
  const scopeOptions='<option value="">انتخاب محدوده</option><optgroup label="محفل‌ها">'+(circles.data||[]).map(x=>'<option value="circle|'+x.id+'">'+esc(x.title)+'</option>').join('')+'</optgroup><optgroup label="تالارها">'+(halls.data||[]).map(x=>'<option value="hall|'+x.id+'">'+esc(x.title)+'</option>').join('')+'</optgroup><optgroup label="گفتارها">'+(discussions.data||[]).map(x=>'<option value="discussion|'+x.id+'">'+esc(x.title)+'</option>').join('')+'</optgroup>';
  let form='';
  if(!root){
