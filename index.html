@@ -1811,9 +1811,15 @@ async function createForumNode(table){
  if(table==='forum_halls')payload={circle_id:$('fhParent').value,title:$('fhTitle').value.trim(),slug:$('fhSlug').value.trim(),description:$('fhDesc').value.trim()};
  if(table==='forum_discussions'){
    const parentCircle=$('fdParent').value;
-   const {data:parentHalls,error:parentError}=await sb.from('forum_halls').select('id').eq('circle_id',parentCircle).order('sort_order').limit(1);
+   let {data:parentHalls,error:parentError}=await sb.from('forum_halls').select('id').eq('circle_id',parentCircle).order('sort_order').limit(1);
    if(parentError)return toast(parentError.message);
-   if(!parentHalls?.length)return toast('برای این تالار، مسیر داخلی فنی پیدا نشد؛ ابتدا ساختار آن را بررسی کنید');
+   if(!parentHalls?.length){
+     const {data:technicalHall,error:hallCreateError}=await sb.from('forum_halls').insert({
+       circle_id:parentCircle,slug:'default',title:'دسته‌بندی فنی',description:'لایه داخلی سامانه؛ در ساختار نمایشی محفل دیده نمی‌شود.'
+     }).select('id').single();
+     if(hallCreateError)return toast('ساخت مسیر فنی تالار ناموفق بود: '+hallCreateError.message);
+     parentHalls=[technicalHall];
+   }
    payload={hall_id:parentHalls[0].id,title:$('fdTitle').value.trim(),slug:$('fdSlug').value.trim(),description:$('fdDesc').value.trim()};
  }
  if(!payload.title||!payload.slug)return toast('عنوان و شناسه انگلیسی را وارد کنید');
