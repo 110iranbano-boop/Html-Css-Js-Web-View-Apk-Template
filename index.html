@@ -360,6 +360,22 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid 
  html{scroll-behavior:auto}
 }
 
+
+/* Compact navigation and library filters */
+.nav{gap:4px;align-items:stretch;padding:7px 7px calc(7px + env(safe-area-inset-bottom,0px))}
+.nav button{min-width:0;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px;font-size:11px;line-height:1.25;white-space:nowrap}
+.nav button.on{background:rgba(198,160,100,.13)}
+.nav button img{width:22px;height:22px;margin:0}
+.book-filter-panel{display:grid;grid-template-columns:1fr;gap:6px;margin:12px 0 16px;padding:13px;border:1px solid #d8c49e;border-radius:15px;background:rgba(255,250,239,.94);box-shadow:0 3px 12px #40331a0d}
+.book-filter-panel label{margin:2px 0 0;color:#52635b;font-size:12px;font-weight:700}
+.book-filter-panel select,.book-filter-panel input{width:100%;min-height:43px;border:1px solid #d8c49e;border-radius:10px;padding:9px 11px;background:#fffdf8;color:#263d37;font:inherit}
+.account-accordion{overflow:hidden}
+.account-accordion-summary{min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;font-weight:700;color:#214b44}
+.account-accordion-summary::-webkit-details-marker{display:none}
+.account-accordion-summary:after{content:"＋";font-size:18px;color:#9a7740}
+.account-accordion[open]>.account-accordion-summary:after{content:"−"}
+.account-accordion-summary small{font-size:11px;font-weight:400;color:#777d72;text-align:left}
+.account-accordion-content{padding-top:10px}
 </style>
 </head>
 <body>
@@ -564,7 +580,7 @@ function boot(){
   $('userCard').innerHTML=U?((U.avatar_url?'<img src="'+esc(U.avatar_url)+'" alt="">':'<span style="font-size:20px">👤</span>')+'<span>'+esc(U.full_name||'حساب کاربری')+'</span>'+(U.is_suspended?'<i class="suspension-dot"></i>':'')):'<span style="font-size:18px">👤</span><span>مهمان · ورود</span>';
   $('notifsButton').classList.toggle('hidden',!U);$('cartButton').classList.toggle('hidden',!U);
   const N=[['home','home','خانه'],['library','library','کتابخانه'],['cafe','cafe','کافه'],['art','art','فروشگاه'],['more','more','بیشتر']];
-  $('nav').innerHTML=N.map(([k,i,t])=>`<button data-k="${k}" onclick="${k==='more'?'toggleMoreMenu()':"go('"+k+"')"}">${k==='more'?'⋯':k==='contact'?'💬':ic(i)}${t}</button>`).join('');
+  $('nav').innerHTML=N.map(([k,i,t])=>`<button data-k="${k}" onclick="${k==='more'?'toggleMoreMenu()':"go('"+k+"')"}">${k==='more'?'⋯':k==='contact'?'💬':k==='art'?'🛍️':ic(i)}${t}</button>`).join('');
   go('home');refreshBadges();
 }
 const TITLES={contact:'ارتباط با مدیران',home:'سیمرغ',cafe:'کافه و خوراکی',library:'بخش کتاب',events:'رویدادها',forum:'تالار گفت‌وگو',art:'فروشگاه سیمرغ',cart:'سبد خرید',account:'حساب کاربری',notifs:'اعلان‌ها',mine:'درخواست‌های من',admin:'پنل مدیریت'};
@@ -711,18 +727,6 @@ async library(){
   }
   $('main').innerHTML='<div class="tabs">'+T.map(([k,t])=>'<button class="'+(k===libTab?'on':'')+'" onclick="cache.bookCat=\'\';cache.bookSearch=\'\';go(\'library\',\''+k+'\')">'+t+'</button>').join('')+'</div>'+(libTab!=='club'?'<div class="book-filter-panel"><label for="bookCategorySelect">موضوع کتاب</label><select id="bookCategorySelect" onchange="cache.bookCat=this.value;go(\'library\')"><option value="">همه موضوعات</option>'+cache.bookCats.map(c=>'<option value="'+esc(c.name)+'" '+(cache.bookCat===c.name?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select><label for="bookSearchInput">جست‌وجوی کتاب</label><input id="bookSearchInput" type="search" placeholder="عنوان یا نام نویسنده..." value="'+esc(cache.bookSearch||'')+'" oninput="cache.bookSearch=this.value;renderLibraryBookResults()"></div>':'')+body+(libTab==='sale'||libTab==='loan'?loadMoreButton('library'):'');
 },
-function renderLibraryBookResults(){
-  const input=$('bookSearchInput');
-  const value=String(input?.value||'');
-  cache.bookSearch=value;
-  const needle=value.trim().toLocaleLowerCase();
-  const cards=[...document.querySelectorAll('#main .book-card')];
-  cards.forEach(card=>{
-    const haystack=card.textContent.toLocaleLowerCase();
-    card.classList.toggle('hidden',!!needle&&!haystack.includes(needle));
-  });
-}
-
 async events(){
   const result=pageCacheFresh('events')?{ok:true,d:cache.eventRows}:await api('/events?offset=0&limit='+PAGE_SIZE,{skipCache:true});
   const{ok,d}=result;if(!ok)return $('main').innerHTML='<div class="empty">بارگذاری رویدادها ناموفق بود</div>';
@@ -1208,6 +1212,18 @@ async function reviewPointActivityRequest(id,approve){
  if(error)return toast(error.message||'بررسی درخواست ناموفق بود');
  toast(approve?'فعالیت تأیید و امتیاز قابل‌خرج ثبت شد':'درخواست فعالیت رد شد');
  go('admin');
+}
+
+function renderLibraryBookResults(){
+  const input=$('bookSearchInput');
+  const value=String(input?.value||'');
+  cache.bookSearch=value;
+  const needle=value.trim().toLocaleLowerCase();
+  const cards=[...document.querySelectorAll('#main .book-card')];
+  cards.forEach(card=>{
+    const haystack=card.textContent.toLocaleLowerCase();
+    card.classList.toggle('hidden',!!needle&&!haystack.includes(needle));
+  });
 }
 
 
