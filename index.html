@@ -306,6 +306,59 @@ const $=id=>document.getElementById(id);
 const ic=n=>`<img src="img/icons/${n}.svg" alt="">`;
 let U=null,page='home',cart=[],libTab='sale',cache={},admTab='',admGroup='',adminNotificationUsers=[],adminNotificationSelected=new Set();
 const isGuest=()=>!U;
+let pushServiceWorkerRegistration=null;
+const PUSH_VAPID_PUBLIC_KEY=String(CFG.VAPID_PUBLIC_KEY||'').trim();
+function pushBase64UrlToUint8Array(value){
+  const padding='='.repeat((4-value.length%4)%4);
+  const base64=(value+padding).replace(/-/g,'+').replace(/_/g,'/');
+  const raw=atob(base64),output=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)output[i]=raw.charCodeAt(i);
+  return output;
+}
+async function getPushServiceWorker(){
+  if(!('serviceWorker' in navigator))throw new Error('این مرورگر از اعلان پس‌زمینه پشتیبانی نمی‌کند');
+  if(!window.isSecureContext)throw new Error('اعلان گوشی فقط روی اتصال امن HTTPS فعال می‌شود');
+  if(!pushServiceWorkerRegistration)pushServiceWorkerRegistration=await navigator.serviceWorker.register('/sw.js',{scope:'/'});
+  await navigator.serviceWorker.ready;
+  return pushServiceWorkerRegistration;
+}
+async function refreshPushDeviceStatus(){
+  const label=$('pushDeviceStatus');if(!label)return;
+  try{
+    if(!('Notification' in window)||!('PushManager' in window)){label.textContent='این مرورگر قابلیت اعلان وب را ندارد.';return;}
+    const reg=await getPushServiceWorker(),sub=await reg.pushManager.getSubscription();
+    label.textContent=sub?'اعلان گوشی برای این دستگاه فعال است.':(Notification.permission==='denied'?'اجازه اعلان در تنظیمات مرورگر مسدود شده است.':'اعلان گوشی هنوز فعال نشده است.');
+  }catch(e){label.textContent=e.message||'وضعیت اعلان قابل بررسی نیست.';}
+}
+async function enablePushNotifications(){
+  if(!U)return requireLogin();
+  if(!PUSH_VAPID_PUBLIC_KEY)return toast('کلید عمومی اعلان هنوز در config.js تنظیم نشده است');
+  try{
+    if(!('Notification' in window)||!('PushManager' in window))throw new Error('مرورگر از اعلان وب پشتیبانی نمی‌کند');
+    const permission=await Notification.requestPermission();
+    if(permission!=='granted')throw new Error('اجازه نمایش اعلان داده نشد');
+    const reg=await getPushServiceWorker();
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushBase64UrlToUint8Array(PUSH_VAPID_PUBLIC_KEY)});
+    const payload=sub.toJSON();
+    const {error}=await sb.from('push_subscriptions').upsert({endpoint:payload.endpoint, user_id:U.id, subscription:payload, updated_at:new Date().toISOString()},{onConflict:'endpoint'});
+    if(error)throw error;
+    await refreshPushDeviceStatus();
+    toast('اعلان گوشی برای این دستگاه فعال شد');
+  }catch(e){toast('فعال‌سازی اعلان ناموفق بود: '+(e.message||'خطای نامشخص'));await refreshPushDeviceStatus();}
+}
+async function disablePushNotifications(){
+  if(!U)return requireLogin();
+  try{
+    const reg=await getPushServiceWorker(),sub=await reg.pushManager.getSubscription();
+    if(sub){
+      const {error}=await sb.from('push_subscriptions').delete().eq('endpoint',sub.endpoint).eq('user_id',U.id);
+      if(error)throw error;
+      await sub.unsubscribe();
+    }
+    await refreshPushDeviceStatus();toast('اعلان این دستگاه غیرفعال شد');
+  }catch(e){toast('غیرفعال‌سازی ناموفق بود: '+(e.message||'خطای نامشخص'));}
+}
 function requireLogin(){if(U)return true;toast('برای استفاده از این امکان ابتدا وارد حساب کاربری شوید');go('account');return false;}
 const PAGE_BG={home:'img/bg-home.jpg.webp',auth:'img/bg-home.jpg.webp',cafe:'img/bg-cafe.jpg.webp',library:'img/bg-library.jpg.webp',art:'img/bg-page.jpg.webp',account:'img/profile-bg.png',profile:'img/profile-bg.png',events:'img/events-bg.png',forum:'img/hall-bg.png'};
 const PAGE_BG_OVERLAY={home:'linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.82))',cafe:'linear-gradient(180deg,rgba(247,239,223,.62),rgba(243,234,216,.84))',library:'linear-gradient(180deg,rgba(247,239,223,.62),rgba(243,234,216,.84))',art:'linear-gradient(180deg,rgba(247,239,223,.62),rgba(243,234,216,.84))',account:'linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86))',profile:'linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86))',events:'linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86))',forum:'linear-gradient(180deg,rgba(247,239,223,.64),rgba(243,234,216,.86))'};
@@ -657,6 +710,7 @@ async account(){
   '<div class="membership-ladder-title">مسیر ارتقای عضویت</div><div class="membership-ladder">'+ladderHtml+'</div>'+
   '<div class="membership-spendable"><span>اعتبار قابل‌خرج</span><b>'+fa(spendable)+' امتیاز</b></div></section>'+
   '<details class="account-accordion card"><summary class="account-accordion-summary"><span>مشخصات و تنظیمات حساب</span><small>ویرایش اطلاعات و رمز عبور</small></summary><div class="account-accordion-content"><button class="btn o" onclick="editProfile()">ویرایش مشخصات و تنظیمات حساب</button></div></details>'+
+  '<div class="card"><h3>اعلان روی گوشی</h3><p class="sub">با فعال‌سازی این گزینه، اعلان‌های مهم سیمرغ حتی هنگام بسته‌بودن صفحه سایت روی دستگاه شما نمایش داده می‌شوند. اجازه اعلان را در پنجره مرورگر تأیید کنید.</p><div class="row" style="flex-wrap:wrap"><button class="btn s" type="button" onclick="enablePushNotifications()">فعال‌سازی اعلان گوشی</button><button class="btn o s" type="button" onclick="disablePushNotifications()">غیرفعال‌سازی این دستگاه</button></div><small id="pushDeviceStatus" class="sub">وضعیت دستگاه پس از بررسی مرورگر مشخص می‌شود.</small></div>'+
   '<button class="menu" onclick="go(\'mine\')">'+ic("receipt")+'<span>سوابق و درخواست‌های من</span>‹</button><button class="menu" onclick="go(\'notifs\')">'+ic("bell")+'<span>اعلان‌ها</span>‹</button>'+
   '<details class="account-accordion card"><summary class="account-accordion-summary"><span>کتابخانه من</span><small>امانت‌ها و وضعیت تحویل</small></summary><div class="account-accordion-content">'+errBox(loans,'امانت‌ها')+errBox(extensions,'درخواست‌های تمدید')+loanGroup('امانت‌های دارای تأخیر',loanGroups.overdue)+loanGroup('نزدیک موعد تحویل',loanGroups.soon)+loanGroup('امانت‌های فعال',loanGroups.active)+'</div></details>'+
   '<details class="account-accordion card"><summary class="account-accordion-summary"><span>سوابق امتیاز</span><small>تراکنش‌های اخیر امتیاز</small></summary><div class="account-accordion-content">'+errBox(points,'تراکنش‌های امتیاز')+'<div class="sec">تراکنش‌های اخیر</div>'+((points.data||[]).map(x=>'<div class="row card"><span>'+esc(x.description||x.reason_code)+'</span><b style="color:'+(x.points_delta<0?'var(--bad)':'var(--ok)')+'">'+(x.points_delta>0?'+':'')+fa(x.points_delta)+'</b></div>').join("")||'<div class="empty">هنوز تراکنش امتیازی ندارید</div>')+'</div></details>'+
@@ -1260,10 +1314,17 @@ async function sendAdminNotificationNow(){
   if(!confirm('اعلان برای '+fa(adminNotificationSelected.size)+' کاربر ارسال شود؟'))return;
   const button=$('adminNotifSendButton');
   if(button){button.disabled=true;button.textContent='در حال ارسال...';}
-  const {data,error}=await sb.rpc('send_admin_notification',{p_user_ids:[...adminNotificationSelected],p_title:title,p_body:body,p_link_url:link||null});
+  const recipientIds=[...adminNotificationSelected];
+  const {data,error}=await sb.rpc('send_admin_notification',{p_user_ids:recipientIds,p_title:title,p_body:body,p_link_url:link||null});
   if(button){button.disabled=false;button.textContent='ارسال اعلان برای گیرندگان انتخاب‌شده';}
   if(error){toast('ارسال ناموفق بود: '+error.message);return;}
-  toast('اعلان برای '+fa(data||0)+' کاربر ارسال شد');
+  let pushMessage=' اعلان داخل سایت ثبت شد.';
+  try{
+    const {data:pushData,error:pushError}=await sb.functions.invoke('send-admin-push',{body:{user_ids:recipientIds,title,body,link_url:link||null}});
+    if(pushError)throw pushError;
+    pushMessage=' پوش گوشی: '+fa(pushData?.sent||0)+' ارسال شد'+(pushData?.no_subscriptions?'، '+fa(pushData.no_subscriptions)+' نفر دستگاه فعال نداشتند':'')+'.';
+  }catch(pushError){pushMessage=' ارسال پوش انجام نشد؛ اعلان داخل سایت ثبت شده است. ('+(pushError?.message||'خطای سرویس')+')';}
+  toast('اعلان برای '+fa(data||0)+' کاربر ثبت شد.'+pushMessage);
   $('adminNotifTitle').value='';$('adminNotifBody').value='';$('adminNotifLink').value='';
   clearAdminNotificationRecipients();
 }
