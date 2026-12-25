@@ -197,21 +197,37 @@ create or replace function public.forum_has_staff_permission(
   p_permission text,p_scope_type text,p_scope_id uuid
 ) returns boolean language sql stable security definer set search_path=public as $$
   select public.is_super_admin()
-    or exists(
-      select 1 from public.user_roles ur
-      where ur.user_id=auth.uid() and ur.role='admin'
-    )
-    or has_permission('forum.moderate','view')
+    or exists(select 1 from public.user_roles ur where ur.user_id=auth.uid() and ur.role='admin')
+    or (case p_permission
+      when 'manage_topics' then has_permission('forum.moderate','update')
+      when 'delete_replies' then has_permission('forum.moderate','delete')
+      when 'manage_reply_permissions' then has_permission('forum.moderate','update')
+      when 'manage_visibility' then has_permission('forum.moderate','update')
+      when 'manage_discussions' then has_permission('forum.moderate','update')
+      when 'manage_halls' then has_permission('forum.moderate','update')
+      when 'review_reports' then has_permission('forum.moderate','view')
+      else false end)
     or exists(
       select 1 from public.forum_staff_assignments a
-      where a.user_id=auth.uid()
-        and a.staff_role='assistant_moderator'
+      where a.user_id=auth.uid() and a.staff_role='assistant_moderator'
         and p_permission=any(a.permissions)
         and (
-          (a.scope_type='circle' and a.scope_id=p_scope_id and p_scope_type in ('circle','hall','discussion','topic'))
-          or (a.scope_type='hall' and a.scope_id=p_scope_id and p_scope_type in ('hall','discussion','topic'))
-          or (a.scope_type='discussion' and a.scope_id=p_scope_id and p_scope_type in ('discussion','topic'))
-          or (a.scope_type=p_scope_type and a.scope_id=p_scope_id)
+          (a.scope_type='circle' and (
+            (p_scope_type='circle' and a.scope_id=p_scope_id)
+            or (p_scope_type='hall' and exists(select 1 from public.forum_halls h where h.id=p_scope_id and h.circle_id=a.scope_id))
+            or (p_scope_type='discussion' and exists(select 1 from public.forum_discussions d join public.forum_halls h on h.id=d.hall_id where d.id=p_scope_id and h.circle_id=a.scope_id))
+            or (p_scope_type='topic' and exists(select 1 from public.forum_topics t join public.forum_discussions d on d.id=t.discussion_id join public.forum_halls h on h.id=d.hall_id where t.id=p_scope_id and h.circle_id=a.scope_id))
+          ))
+          or (a.scope_type='hall' and (
+            (p_scope_type='hall' and a.scope_id=p_scope_id)
+            or (p_scope_type='discussion' and exists(select 1 from public.forum_discussions d where d.id=p_scope_id and d.hall_id=a.scope_id))
+            or (p_scope_type='topic' and exists(select 1 from public.forum_topics t join public.forum_discussions d on d.id=t.discussion_id where t.id=p_scope_id and d.hall_id=a.scope_id))
+          ))
+          or (a.scope_type='discussion' and (
+            (p_scope_type='discussion' and a.scope_id=p_scope_id)
+            or (p_scope_type='topic' and exists(select 1 from public.forum_topics t where t.id=p_scope_id and t.discussion_id=a.scope_id))
+          ))
+          or (a.scope_type='topic' and p_scope_type='topic' and a.scope_id=p_scope_id)
         )
     );
 $$;
@@ -441,6 +457,7 @@ begin
     raise exception 'دسترسی ثبت درخواست ندارید';
   end if;
   if p_request_type not in ('assistant_moderator','writer','other') then raise exception 'نوع درخواست نامعتبر است'; end if;
+  if exists(select 1 from unnest(coalesce(p_permissions,'{}'::text[])) x where x not in ('manage_topics','manage_visibility','manage_reply_permissions','manage_discussions','manage_halls','review_reports','delete_replies')) then raise exception 'یکی از مجوزهای درخواستی معتبر نیست'; end if;
   if length(trim(coalesce(p_description,'')))<3 then raise exception 'شرح درخواست را کامل کنید'; end if;
   ident=trim(coalesce(p_identifier,''));
   if p_request_type<>'other' and ident='' then raise exception 'نام کاربری یا شماره تماس کاربر را وارد کنید'; end if;
@@ -476,6 +493,7 @@ declare r public.forum_manager_requests%rowtype;
 begin
   if not public.is_super_admin() then raise exception 'فقط مدیر ارشد مجاز به بررسی درخواست است'; end if;
   if p_decision not in ('approved','rejected') then raise exception 'تصمیم نامعتبر است'; end if;
+  if exists(select 1 from unnest(coalesce(p_permissions,'{}'::text[])) x where x not in ('manage_topics','manage_visibility','manage_reply_permissions','manage_discussions','manage_halls','review_reports','delete_replies')) then raise exception 'مجوز انتخاب‌شده معتبر نیست'; end if;
   select * into r from public.forum_manager_requests where id=p_request_id for update;
   if not found or r.status<>'pending' then raise exception 'درخواست در دسترس نیست یا قبلاً بررسی شده است'; end if;
   if p_decision='approved' and r.request_type in ('assistant_moderator','writer') then
@@ -551,6 +569,10 @@ using (public.forum_can_view_hall(id));
 drop policy if exists forum_halls_manage on public.forum_halls;
 create policy forum_halls_manage on public.forum_halls for all to authenticated
 using (public.is_super_admin()) with check (public.is_super_admin());
+drop policy if exists forum_halls_assistant_update on public.forum_halls;
+create policy forum_halls_assistant_update on public.forum_halls for update to authenticated
+using (public.forum_has_staff_permission('manage_halls','hall',id))
+with check (public.forum_has_staff_permission('manage_halls','hall',id));
 
 drop policy if exists forum_discussions_read on public.forum_discussions;
 create policy forum_discussions_read on public.forum_discussions for select to anon,authenticated
@@ -558,6 +580,10 @@ using (public.forum_can_view_discussion(id));
 drop policy if exists forum_discussions_manage on public.forum_discussions;
 create policy forum_discussions_manage on public.forum_discussions for all to authenticated
 using (public.is_super_admin()) with check (public.is_super_admin());
+drop policy if exists forum_discussions_assistant_update on public.forum_discussions;
+create policy forum_discussions_assistant_update on public.forum_discussions for update to authenticated
+using (public.forum_has_staff_permission('manage_discussions','discussion',id))
+with check (public.forum_has_staff_permission('manage_discussions','discussion',id));
 
 drop policy if exists forum_staff_read_self_admin on public.forum_staff_assignments;
 create policy forum_staff_read_self_admin on public.forum_staff_assignments for select to authenticated
