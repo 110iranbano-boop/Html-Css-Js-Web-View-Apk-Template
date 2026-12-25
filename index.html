@@ -912,13 +912,15 @@ async contact(){await renderContactPage();},
  async admin(){
   if(!requireLogin())return;
   const P=U.permissions||[],can=k=>U.is_super_admin||P.includes(k);
+  const {data:forumStaffRows=[]}=await sb.from('forum_staff_assignments').select('permissions').eq('user_id',U.id).eq('staff_role','assistant_moderator');
+  const canManageForumStructure=!!U.is_super_admin||P.includes('forum.moderate')||forumStaffRows.some(x=>(x.permissions||[]).some(k=>['manage_halls','manage_discussions','manage_visibility','manage_reply_permissions'].includes(k)));
   const groups=[
     {id:'library',title:'مدیریت کتابخانه',desc:'کتاب‌ها، موضوعات، کتاب‌های اعضا و دورهمی',icon:'📚',items:[['books','کتاب‌ها',can('library.manage')],['bookCats','موضوعات کتاب',can('library.manage')],['memberBooks','تأیید کتاب اعضا',can('library.manage')],['clubBooks','کتاب‌های دورهمی',can('library.manage')]]},
     {id:'loans',title:'درخواست‌ها و امانت',desc:'درخواست کتاب، امانت، تمدید و جریمه',icon:'📖',items:[['breq','درخواست کتاب',can('library.manage')],['loan','درخواست امانت',can('library.manage')],['activeLoans','امانت‌های فعال',can('library.manage')],['extensions','تمدید امانت',can('library.manage')],['fines','جریمه‌ها',can('library.manage')]]},
     {id:'cafe',title:'مدیریت کافه',desc:'منو و دسته‌بندی‌های کافه',icon:'☕',items:[['menu','منوی کافه',can('cafe.manage')],['cafeCats','دسته‌بندی‌های کافه',can('cafe.manage')]]},
     {id:'store',title:'مدیریت فروشگاه',desc:'محصولات، دسته‌بندی‌ها و درخواست‌های خرید',icon:'🛍️',items:[['art','محصولات فروشگاه',can('store.manage')],['storeCats','دسته‌بندی‌های فروشگاه',can('store.manage')],['purchase','درخواست‌های خرید',can('store.manage')||can('library.manage')]]},
     {id:'events',title:'مدیریت رویدادها',desc:'رویدادها و ثبت‌نام شرکت‌کنندگان',icon:'📅',items:[['events','رویدادها و ثبت‌نام‌ها',can('events.manage')]]},
-    {id:'forum',title:'مدیریت تالار',desc:'ساختار محفل، گفتارها و درخواست‌های ناظر',icon:'💬',items:[['forumRequests','درخواست‌های ناظر و نویسنده',U.is_super_admin||P.includes('forum.moderate')],['forumStructure','مدیریت ساختار محفل',!!U.is_super_admin]]},
+    {id:'forum',title:'مدیریت تالار',desc:'ساختار محفل، گفتارها و درخواست‌های ناظر',icon:'💬',items:[['forumRequests','درخواست‌های ناظر و نویسنده',U.is_super_admin||P.includes('forum.moderate')],['forumStructure','مدیریت ساختار محفل',canManageForumStructure]]},
      {id:'users',title:'مدیریت کاربران',desc:'سطح کاربری، نقش مدیریتی و تعیین دسترسی‌ها',icon:'👥',items:[['access','کاربران، سطوح و دسترسی‌ها',!!U.is_super_admin],['sendNotifications','ارسال اعلان به کاربران',!!U.is_super_admin]]},
      {id:'contact',title:'ارتباط با مدیران',desc:'صندوق پرونده‌ها و تعیین مسئول ارجاع',icon:'📨',items:[['contactInbox','صندوق درخواست‌ها',U.is_super_admin||U.role==='admin'],['contactRouting','تعیین مسئول ارجاع',!!U.is_super_admin]]},
     
