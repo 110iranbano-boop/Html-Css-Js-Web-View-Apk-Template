@@ -626,14 +626,14 @@ revoke all on sequence public.forum_audit_log_id_seq from anon,authenticated;
 
 drop policy if exists forum_circles_read on public.forum_circles;
 create policy forum_circles_read on public.forum_circles for select to anon,authenticated
-using (public.forum_can_view_circle(id));
+using (public.forum_can_view_circle(id) or public.forum_has_staff_permission('manage_halls','circle',id) or public.forum_has_staff_permission('manage_visibility','circle',id));
 drop policy if exists forum_circles_manage on public.forum_circles;
 create policy forum_circles_manage on public.forum_circles for all to authenticated
 using (public.is_super_admin()) with check (public.is_super_admin());
 
 drop policy if exists forum_halls_read on public.forum_halls;
 create policy forum_halls_read on public.forum_halls for select to anon,authenticated
-using (public.forum_can_view_hall(id));
+using (public.forum_can_view_hall(id) or public.forum_has_staff_permission('manage_halls','hall',id) or public.forum_has_staff_permission('manage_visibility','hall',id) or public.forum_has_staff_permission('manage_discussions','hall',id));
 drop policy if exists forum_halls_manage on public.forum_halls;
 create policy forum_halls_manage on public.forum_halls for all to authenticated
 using (public.is_super_admin()) with check (public.is_super_admin());
@@ -650,7 +650,7 @@ using (public.forum_has_staff_permission('manage_halls','hall',id));
 
 drop policy if exists forum_discussions_read on public.forum_discussions;
 create policy forum_discussions_read on public.forum_discussions for select to anon,authenticated
-using (public.forum_can_view_discussion(id));
+using (public.forum_can_view_discussion(id) or public.forum_has_staff_permission('manage_discussions','discussion',id) or public.forum_has_staff_permission('manage_visibility','discussion',id));
 drop policy if exists forum_discussions_manage on public.forum_discussions;
 create policy forum_discussions_manage on public.forum_discussions for all to authenticated
 using (public.is_super_admin()) with check (public.is_super_admin());
