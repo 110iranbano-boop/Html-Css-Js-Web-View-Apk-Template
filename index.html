@@ -746,6 +746,7 @@ async cafe(){
   if(!pageCacheFresh('cafe')){cache.cafeProducts=(m.d||[]).slice(0,PAGE_SIZE);cache.pageTimes=cache.pageTimes||{};cache.pageTimes.cafe=Date.now();cache.hasMore=cache.hasMore||{};cache.hasMore.cafe=(m.d||[]).length>PAGE_SIZE;}
   const allCats=c.d||[],allProducts=cache.cafeProducts||[];
   const isCoffee=x=>/قهوه|coffee|espresso|اسپرسو|یاس|سپو/i.test((x.name||'')+' '+(x.description||''));
+  const isCoffeeCategory=x=>isCoffee(x)||allProducts.some(p=>p.category===x.name&&isCoffee(p));
   const portal=cache.cafePortal||'';
   if(!portal){
     $('main').innerHTML='<h2 class="admin-heading">کافه</h2><p class="sub">برای ورود به بخش موردنظر، یکی از گزینه‌ها را انتخاب کنید.</p><div class="grid cafe-portals">'+
@@ -754,7 +755,7 @@ async cafe(){
     '</div>';
     return;
   }
-  const visibleCats=portal==='yas'?allCats.filter(x=>isCoffee(x)):allCats.filter(x=>!isCoffee(x));
+  const visibleCats=portal==='yas'?allCats.filter(isCoffeeCategory):allCats.filter(x=>!isCoffeeCategory(x));
   const selected=visibleCats.find(x=>Number(x.id)===Number(cache.cafeCat||0));
   const back='<button class="admin-back" onclick="cache.cafePortal=\'\';cache.cafeCat=0;go(\'cafe\')">← بازگشت به انتخاب بخش</button>';
   if(!selected){
