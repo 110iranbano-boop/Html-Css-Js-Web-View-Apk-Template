@@ -456,6 +456,8 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid 
 .library-loan-accordion>summary:after{content:'＋';color:var(--gold);font-size:20px}
 .library-loan-accordion[open]>summary:after{content:'−'}
 .library-loan-accordion .compact-loyalty-content{padding-top:10px}
+.library-entry-card h2,.library-entry-card b,.library-loan-accordion>summary,.compact-loyalty>summary{color:var(--s2)}
+.library-home-back{display:block;width:100%;margin:0 0 12px}
 
 @media(max-width:420px){.library-entry-cards,.cafe-portals{gap:8px}.library-entry-card,.cafe-portal-card{padding:12px!important;min-height:155px}.cafe-products{grid-template-columns:1fr}}
 </style>
@@ -662,7 +664,7 @@ function boot(){
   $('userCard').innerHTML=U?((U.avatar_url?'<img src="'+esc(U.avatar_url)+'" alt="">':'<span style="font-size:20px">👤</span>')+'<span>'+esc(U.full_name||'حساب کاربری')+'</span>'+(U.is_suspended?'<i class="suspension-dot"></i>':'')):'<span style="font-size:18px">👤</span><span>مهمان · ورود</span>';
   $('notifsButton').classList.toggle('hidden',!U);$('cartButton').classList.toggle('hidden',!U);
   const N=[['home','home','خانه'],['library','library','کتابخانه'],['cafe','cafe','کافه'],['art','store','فروشگاه'],['more','more','بیشتر']];
-  $('nav').innerHTML=N.map(([k,i,t])=>`<button data-k="${k}" onclick="${k==='more'?'toggleMoreMenu()':"go('"+k+"')"}">${k==='more'?'⋯':ic(i)}<span>${t}</span></button>`).join('');
+  $('nav').innerHTML=N.map(([k,i,t])=>`<button data-k="${k}" onclick="${k==='more'?'toggleMoreMenu()':k==='library'?"cache.libraryMode='';cache.bookCat='';cache.bookSearch='';libTab='sale';go('library')":"go('"+k+"')"}">${k==='more'?'⋯':ic(i)}<span>${t}</span></button>`).join('');
   go('home');refreshBadges();
 }
 const TITLES={contact:'ارتباط با مدیران',home:'سیمرغ',cafe:'کافه و خوراکی',library:'بخش کتاب',events:'رویدادها',forum:'محفل گفت‌وگو',art:'فروشگاه سیمرغ',cart:'سبد خرید',account:'حساب کاربری',notifs:'اعلان‌ها',mine:'درخواست‌های من',admin:'پنل مدیریت'};
@@ -808,7 +810,7 @@ async library(){
   const l=loanResult?.ok?loanResult:{ok:false,d:[]};
   const pend=new Set((l.ok?l.d:[]).filter(x=>x.status==='pending').map(x=>x.book_id));
   const T=[['sale','فروش'],['loan','امانت کتاب'],['club','دورهمی هفتگی کتاب']];
-  const libraryMenu='<nav class="library-section-menu" aria-label="منوی کتابخانه">'+[['sale','فروش کتاب'],['loan','امانت کتاب'],['club','دورهمی کتاب'],['requests','درخواست‌های من'],['services','امتیاز و خدمات کتابخانه']].map(([key,label])=>'<button class="'+(libTab===key?'active':'')+'" onclick="cache.libraryMode=\'section\';go(\'library\',\''+key+'\')">'+label+'</button>').join('')+'</nav>';
+  const libraryMenu='<nav class="library-section-menu" aria-label="منوی کتابخانه">'+[['sale','فروش کتاب'],['loan','امانت کتاب'],['club','دورهمی کتاب']].map(([key,label])=>'<button class="'+(libTab===key?'active':'')+'" onclick="cache.libraryMode=\'section\';go(\'library\',\''+key+'\')">'+label+'</button>').join('')+'</nav>';
   const requestForm='<div class="card"><h3>درخواست تهیه کتاب</h3><p>اگر کتاب موردنظرتان در فهرست نیست، درخواست خرید آن را ثبت کنید.</p><label>عنوان کتاب</label><input id="rt" placeholder="عنوان کتاب"><label>نویسنده یا ناشر</label><input id="ra" placeholder="اختیاری"><label>توضیحات</label><textarea id="rd" rows="2"></textarea><button class="btn" onclick="sendBookReq()">ثبت درخواست خرید</button></div>';
   if(!cache.libraryMode){
     $('main').innerHTML=libraryMenu+'<h2 class="admin-heading">کتابخانه سیمرغ</h2><p class="sub">برای ورود به فهرست کتاب‌ها، یکی از بخش‌های زیر را انتخاب کنید.</p><div class="grid library-entry-cards">'+T.map(([k,t])=>'<button class="card library-entry-card" onclick="cache.libraryMode=\''+k+'\';cache.bookCat=\'\';cache.bookSearch=\'\';go(\'library\',\''+k+'\')"><div class="ph">'+(k==='sale'?'📚':k==='loan'?'📖':'🤝')+'</div><h2>'+t+'</h2><b>ورود به بخش ←</b></button>').join('')+'</div>';
@@ -838,7 +840,7 @@ async library(){
   } else {
     body='';
   }
-  $('main').innerHTML=libraryMenu+'<h2 class="admin-heading">'+(libTab==='requests'?'درخواست‌های من':libTab==='services'?'امتیاز و خدمات کتابخانه':(T.find(x=>x[0]===libTab)?.[1]||'کتابخانه'))+'</h2>'+(libTab!=='club'&&libTab!=='requests'&&libTab!=='services'?'<div class="book-filter-panel book-filter-inline"><select id="bookCategorySelect" aria-label="انتخاب موضوع" onchange="cache.bookCat=this.value;go(\'library\')"><option value="">همه موضوعات</option>'+cache.bookCats.map(c=>'<option value="'+esc(c.name)+'" '+(cache.bookCat===c.name?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select><input id="bookSearchInput" type="search" aria-label="جست‌وجوی کتاب" placeholder="جست‌وجوی کتاب..." value="'+esc(cache.bookSearch||'')+'" oninput="cache.bookSearch=this.value;renderLibraryBookResults()"></div>':'')+body+(libTab==='sale'||libTab==='loan'?loadMoreButton('library'):'')+(libTab==='requests'?'':'');
+  $('main').innerHTML=libraryMenu+'<button class="admin-back library-home-back" onclick="cache.libraryMode=\'\';cache.bookCat=\'\';cache.bookSearch=\'\';libTab=\'sale\';go(\'library\')">← بازگشت به منوی اصلی کتابخانه</button><h2 class="admin-heading">'+(libTab==='requests'?'درخواست‌های من':libTab==='services'?'امتیاز و خدمات کتابخانه':(T.find(x=>x[0]===libTab)?.[1]||'کتابخانه'))+'</h2>'+(libTab!=='club'&&libTab!=='requests'&&libTab!=='services'?'<div class="book-filter-panel book-filter-inline"><select id="bookCategorySelect" aria-label="انتخاب موضوع" onchange="cache.bookCat=this.value;go(\'library\')"><option value="">همه موضوعات</option>'+cache.bookCats.map(c=>'<option value="'+esc(c.name)+'" '+(cache.bookCat===c.name?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select><input id="bookSearchInput" type="search" aria-label="جست‌وجوی کتاب" placeholder="جست‌وجوی کتاب..." value="'+esc(cache.bookSearch||'')+'" oninput="cache.bookSearch=this.value;renderLibraryBookResults()"></div>':'')+body+(libTab==='sale'||libTab==='loan'?loadMoreButton('library'):'')+(libTab==='requests'?'':'');
 },
 async events(){
   const result=pageCacheFresh('events')?{ok:true,d:cache.eventRows}:await api('/events?offset=0&limit='+PAGE_SIZE,{skipCache:true});
@@ -1381,7 +1383,7 @@ function loyaltyModuleForPage(p){return ({library:'library',forum:'forum',events
 function moduleKeyForAdminGroup(g){return ({library:'library',loans:'library',forum:'forum',events:'events',cafe:'cafe',store:'art'})[g]||null}
 async function renderModuleLoyaltyForPage(p){
  const k=loyaltyModuleForPage(p);if(!k)return;
- const [a,r,h]=await Promise.all([sb.from('point_rules').select('id,title,points').eq('module_key',k).eq('is_active',true).order('title'),sb.from('rewards').select('id,title,description,points_cost,stock_quantity').eq('module_key',k).eq('is_active',true).order('points_cost'),U?sb.from('member_point_activity_requests').select('*').eq('user_id',U.id).eq('module_key',k).order('created_at',{ascending:false}).limit(10):Promise.resolve({data:[],error:null})]);
+ const [a,r,h,loanReq]=await Promise.all([sb.from('point_rules').select('id,title,points').eq('module_key',k).eq('is_active',true).order('title'),sb.from('rewards').select('id,title,description,points_cost,stock_quantity').eq('module_key',k).eq('is_active',true).order('points_cost'),U?sb.from('member_point_activity_requests').select('*').eq('user_id',U.id).eq('module_key',k).order('created_at',{ascending:false}).limit(10):Promise.resolve({data:[],error:null}),k==='library'&&U?api('/loan-requests/my'):Promise.resolve({ok:true,d:[]})]);
  const box=document.createElement('details');box.className='compact-loyalty card';
  box.innerHTML='<summary><span>امتیاز و خدمات '+esc(LOYALTY_MODULES[k])+'</span><small>فعالیت‌ها، خدمات و درخواست‌ها</small></summary>';
  const content=document.createElement('div');content.className='compact-loyalty-content';
@@ -1391,6 +1393,12 @@ async function renderModuleLoyaltyForPage(p){
  const st={pending:'در انتظار تأیید',approved:'تأیید شده',rejected:'رد شده'};
  const hh=(h.data||[]).map(x=>'<div class="card compact-loyalty-item">'+esc(x.activity_title)+' · '+badge(st[x.status]||x.status)+'<p>'+fa(x.points)+' امتیاز · '+when(x.created_at)+'</p></div>').join('')||'<div class="empty">درخواستی ثبت نشده است.</div>';
  content.append(make('فعالیت‌های امتیازآور',aa),make('خدمات قابل دریافت',rr),make('درخواست‌های من',hh));
+ if(k==='library'){
+  const loanRows=(loanReq?.ok?loanReq.d||[]:[]).map(x=>'<div class="card compact-loyalty-item"><b>'+esc(x.book?.title||x.book_title||x.title||'درخواست امانت کتاب')+'</b><span>'+badge(x.status==='pending'?'در انتظار بررسی':x.status==='approved'?'تأیید شده':x.status==='rejected'?'رد شده':x.status||'ثبت شده')+'</span>'+(x.admin_note?'<p>'+esc(x.admin_note)+'</p>':'')+'<p>'+when(x.created_at)+'</p></div>').join('')||'<div class="empty">درخواست امانتی ثبت نشده است.</div>';
+  const memberRows=(cache.myMemberLoanBooks||[]).map(x=>'<div class="card compact-loyalty-item"><b>'+esc(x.title)+'</b><span>'+badge(x.status==='pending'?'در انتظار تأیید':x.status==='approved'?'تأیید و منتشر شده':'رد شده',x.status==='approved'?'ok':x.status==='rejected'?'no':'')+'</span>'+(x.admin_note?'<p>'+esc(x.admin_note)+'</p>':'')+'</div>').join('')||'<div class="empty">درخواستی برای معرفی کتاب ثبت نکرده‌اید.</div>';
+  const requestHTML='<details class="account-accordion nested"><summary class="account-accordion-summary"><span>درخواست‌های امانت من</span></summary><div class="account-accordion-content">'+loanRows+'</div></details><details class="account-accordion nested"><summary class="account-accordion-summary"><span>درخواست‌های معرفی کتاب من</span></summary><div class="account-accordion-content">'+memberRows+'</div></details><details class="account-accordion nested"><summary class="account-accordion-summary"><span>درخواست جدید</span></summary><div class="account-accordion-content"><div class="card"><h3>درخواست تهیه کتاب</h3><p>اگر کتاب موردنظرتان در فهرست نیست، درخواست خرید آن را ثبت کنید.</p><label>عنوان کتاب</label><input id="rt" placeholder="عنوان کتاب"><label>نویسنده یا ناشر</label><input id="ra" placeholder="اختیاری"><label>توضیحات</label><textarea id="rd" rows="2"></textarea><button class="btn" onclick="sendBookReq()">ثبت درخواست خرید</button></div><div class="card"><h3>درخواست امانت کتابی دیگر</h3><label>عنوان کتاب</label><input id="loanRequestTitle"><label>نویسنده (اختیاری)</label><input id="loanRequestAuthor"><button class="btn" onclick="submitWantedLoanBook()">ثبت درخواست امانت</button></div></div></details><button class="btn o s" onclick="go(\'contact\')">ارتباط با مدیران کتابخانه</button>';
+  content.append(make('درخواست‌های من',requestHTML));
+ }
  const contactSection=({library:'library',forum:'forum',events:'events',cafe:'cafe',art:'store'})[k];
  const letter=document.createElement('button');letter.className='btn o s';letter.textContent='ارسال نامه برای مدیر '+LOYALTY_MODULES[k];letter.onclick=()=>openContactForm(contactSection);content.appendChild(letter);
  box.appendChild(content);$('main').appendChild(box);
