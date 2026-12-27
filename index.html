@@ -898,11 +898,11 @@ async forum(){
   const discussion=(discussionsRes.data||[]).find(x=>x.id===nav.discussionId);
   const crumbs='<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:14px"><button class="btn o s" onclick="forumBack(0)">محفل گفت‌وگو</button>'+(circle?'<span>‹</span><b>'+esc(circle.title)+'</b>':'')+(discussion?'<span>‹</span><b>'+esc(discussion.title)+'</b>':'')+'</div>';
   if(!circle){
-    $('main').innerHTML='<h2 class="admin-heading">محفل گفت‌وگو</h2><p class="sub">برای ورود به گفت‌وگوها، یکی از تالارها را انتخاب کنید.</p><div class="admin-groups">'+circles.map(c=>'<button class="admin-group-card" onclick="forumOpenCircle(\\''+c.id+'\\')"><span class="admin-group-icon">'+esc(c.icon||'💬')+'</span><strong>'+esc(c.title)+'</strong><small>'+esc(c.description||'')+'</small><b>ورود به تالار ←</b></button>').join('')+'</div>';
+    $('main').innerHTML='<h2 class="admin-heading">محفل گفت‌وگو</h2><p class="sub">برای ورود به گفت‌وگوها، یکی از تالارها را انتخاب کنید.</p><div class="admin-groups">'+circles.map(c=>'<button class="admin-group-card" onclick="forumOpenCircle(\''+c.id+'\')"><span class="admin-group-icon">'+esc(c.icon||'💬')+'</span><strong>'+esc(c.title)+'</strong><small>'+esc(c.description||'')+'</small><b>ورود به تالار ←</b></button>').join('')+'</div>';
     return;
   }
   if(!discussion){
-    $('main').innerHTML=crumbs+'<h2 class="admin-heading">'+esc(circle.title)+'</h2><div class="admin-subsections">'+(discussionsRes.data||[]).map(d=>'<button class="admin-sub-card" onclick="forumOpenDiscussion(\\''+d.id+'\\')"><strong>'+esc(d.title)+'</strong><small>'+esc(d.description||'')+'</small><span>ورود به گفتار ←</span></button>').join('')+'</div>';
+    $('main').innerHTML=crumbs+'<h2 class="admin-heading">'+esc(circle.title)+'</h2><div class="admin-subsections">'+(discussionsRes.data||[]).map(d=>'<button class="admin-sub-card" onclick="forumOpenDiscussion(\''+d.id+'\')"><strong>'+esc(d.title)+'</strong><small>'+esc(d.description||'')+'</small><span>ورود به گفتار ←</span></button>').join('')+'</div>';
     if(!(discussionsRes.data||[]).length)$('main').innerHTML+='<div class="empty">گفتاری در این تالار ثبت نشده است.</div>';
     return;
   }
