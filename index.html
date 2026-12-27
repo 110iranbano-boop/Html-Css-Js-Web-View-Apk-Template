@@ -434,6 +434,20 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid 
 .account-accordion.nested{margin:8px 0;padding:0 10px;border:1px solid rgba(120,105,75,.18);border-radius:14px}
 .account-accordion.nested>.account-accordion-summary{padding:12px 4px}
 .account-accordion.nested .account-accordion-content{padding:4px 0 10px}
+
+.library-entry-cards,.cafe-portals{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.library-entry-card,.cafe-portal-card{min-height:180px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:right;padding:18px!important}
+.library-entry-card .ph,.cafe-portal-card .ph{font-size:30px;background:transparent;min-height:auto}
+.library-entry-card h2,.cafe-portal-card h2{font-size:18px;margin:8px 0}
+.cafe-portal-card small{font-size:11px;color:var(--mu);margin-top:-4px}
+.cafe-topic-card{display:flex;flex-direction:column;text-align:right}
+.cafe-products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cafe-products>.card{margin:0;padding:12px!important}
+.book-filter-inline{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;align-items:center;padding:9px!important;margin:10px 0!important}
+.book-filter-inline label{display:none!important}
+.book-filter-inline select,.book-filter-inline input{min-width:0;width:100%;height:42px;padding:8px 10px!important;font-size:13px!important;margin:0!important}
+.library-requests{margin-top:14px!important}
+@media(max-width:420px){.library-entry-cards,.cafe-portals{gap:8px}.library-entry-card,.cafe-portal-card{padding:12px!important;min-height:155px}.cafe-products{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -665,13 +679,13 @@ async function go(p,arg,force=false){
 }
 function toggleMoreMenu(){
  const old=$('moreMenu');if(old){old.remove();return;}
- const items=[['events','رویدادها','events'],['forum','محفل گفت‌وگو','forum'],['contact','ارتباط با مدیران','contact'],['account','حساب کاربری','account']];
- if(U)items.push(['mine','درخواست‌های من','request'],['notifs','اعلان‌ها','bell']);
+ const items=[['account','حساب کاربری','account'],['events','رویدادهای سیمرغ','events'],['forum','محفل گفت‌وگو','forum']];
  if(U?.role==='admin'||U?.is_super_admin)items.push(['admin','پنل مدیریت','settings']);
  const box=document.createElement('div');box.id='moreMenu';box.className='more-menu';
- box.innerHTML=items.map(([p,t,icon])=>`<button onclick="document.getElementById('moreMenu').remove();go('${p}')"><span class="more-menu-icon">${ic(icon)}</span><span class="more-menu-label">${t}</span><span class="more-menu-arrow">‹</span></button>`).join('');
+ box.innerHTML=items.map(([p,t,icon])=>'<button onclick="document.getElementById(\'moreMenu\').remove();go(\''+p+'\')"><span class="more-menu-icon">'+ic(icon)+'</span><span class="more-menu-label">'+t+'</span><span class="more-menu-arrow">‹</span></button>').join('');
  document.body.appendChild(box);
 }
+
 function renderStorefront(){
  const cats=cache.storeCategories||[],selectedId=Number(cache.artCat||0),selected=cats.find(x=>Number(x.id)===selectedId);
  if(!selected){
@@ -730,12 +744,28 @@ async cafe(){
   const [m,c]=await Promise.all([pageCacheFresh('cafe')?{ok:true,d:cache.cafeProducts}:api('/menu?offset=0&limit='+PAGE_SIZE,{skipCache:true}),api('/cafe-categories')]);
   if(!m.ok||!c.ok)return $('main').innerHTML='<div class="empty">منو بارگذاری نشد</div>';
   if(!pageCacheFresh('cafe')){cache.cafeProducts=(m.d||[]).slice(0,PAGE_SIZE);cache.pageTimes=cache.pageTimes||{};cache.pageTimes.cafe=Date.now();cache.hasMore=cache.hasMore||{};cache.hasMore.cafe=(m.d||[]).length>PAGE_SIZE;}
-  const cats=c.d||[],selected=cats.find(x=>x.id===cache.cafeCat)?.name||'همه';
-  const tabs='<div class="tabs"><button class="'+(selected==='همه'?'on':'')+'" onclick="cache.cafeCat=0;go(&quot;cafe&quot;)">همه</button>'+cats.map(x=>'<button class="'+(selected===x.name?'on':'')+'" onclick="cache.cafeCat='+x.id+';go(&quot;cafe&quot;)">'+esc(x.name)+'</button>').join('')+'</div>';
-  const categoryCards=selected==='همه'?'<div class="grid">'+cats.map(x=>'<button class="card" onclick="cache.cafeCat='+x.id+';go(&quot;cafe&quot;)">'+(x.image_url?img(x.image_url,'☕'):'<div class="ph">☕</div>')+'<h3>'+esc(x.name)+'</h3><p>'+esc(x.description||'')+'</p></button>').join('')+'</div>':'';
-  const products=cache.cafeProducts.filter(x=>selected==='همه'||x.category===selected);
-  const items=products.map(i=>'<div class="card">'+(i.image_url?img(i.image_url,'☕'):'')+'<div class="row"><h3>'+esc(i.name)+'</h3><span class="price">'+money(i.price)+'</span></div>'+(i.description?'<p>'+esc(i.description)+'</p>':'')+'</div>').join('')||'<div class="empty">محصولی در این دسته ثبت نشده است</div>';
-  $('main').innerHTML=tabs+categoryCards+items+loadMoreButton('cafe');
+  const allCats=c.d||[],allProducts=cache.cafeProducts||[];
+  const isCoffee=x=>/قهوه|coffee|espresso|اسپرسو|یاس|سپو/i.test((x.name||'')+' '+(x.description||''));
+  const portal=cache.cafePortal||'';
+  if(!portal){
+    $('main').innerHTML='<h2 class="admin-heading">کافه</h2><p class="sub">برای ورود به بخش موردنظر، یکی از گزینه‌ها را انتخاب کنید.</p><div class="grid cafe-portals">'+
+      '<button class="card cafe-portal-card" onclick="cache.cafePortal=\'cafe\';cache.cafeCat=0;go(\'cafe\')"><div class="ph">☕</div><h2>کافه</h2><p>منو و موضوعات کافه سیمرغ</p><b>ورود به کافه ←</b></button>'+
+      '<button class="card cafe-portal-card" onclick="cache.cafePortal=\'yas\';cache.cafeCat=0;go(\'cafe\')"><div class="ph">☕</div><h2>نمایندگی فروش قهوه</h2><small>یاس سپو</small><p>محصولات و موضوعات نمایندگی فروش قهوه</p><b>ورود به نمایندگی ←</b></button>'+
+    '</div>';
+    return;
+  }
+  const visibleCats=portal==='yas'?allCats.filter(x=>isCoffee(x)):allCats.filter(x=>!isCoffee(x));
+  const selected=visibleCats.find(x=>Number(x.id)===Number(cache.cafeCat||0));
+  const back='<button class="admin-back" onclick="cache.cafePortal=\'\';cache.cafeCat=0;go(\'cafe\')">← بازگشت به انتخاب بخش</button>';
+  if(!selected){
+    $('main').innerHTML=back+'<h2 class="admin-heading">'+(portal==='yas'?'نمایندگی فروش قهوه':'کافه')+'</h2>'+(portal==='yas'?'<p class="sub">یاس سپو</p>':'')+'<p class="sub">برای مشاهده محصولات، یک موضوع را انتخاب کنید.</p><div class="grid">'+
+      visibleCats.map(x=>'<button class="card cafe-topic-card" onclick="cache.cafeCat='+Number(x.id)+';go(\'cafe\')">'+(x.image_url?img(x.image_url,'☕'):'<div class="ph">☕</div>')+'<h3>'+esc(x.name)+'</h3>'+(x.description?'<p>'+esc(x.description)+'</p>':'')+'<b>مشاهده موضوع ←</b></button>').join('')+
+      (visibleCats.length?'':'<div class="empty">'+(portal==='yas'?'هنوز موضوع یا محصولی برای نمایندگی یاس سپو تعریف نشده است.':'موضوعی برای کافه ثبت نشده است.')+'</div>')+'</div>';
+    return;
+  }
+  const products=allProducts.filter(x=>x.category===selected.name);
+  const items=products.map(i=>'<div class="card"><div class="row"><h3>'+esc(i.name)+'</h3><span class="price">'+money(i.price)+'</span></div>'+(i.image_url?img(i.image_url,'☕'):'')+(i.description?'<p>'+esc(i.description)+'</p>':'')+'</div>').join('')||'<div class="empty">محصولی در این موضوع ثبت نشده است.</div>';
+  $('main').innerHTML=back+'<button class="admin-back" onclick="cache.cafeCat=0;go(\'cafe\')">← بازگشت به موضوعات</button><h2 class="admin-heading">'+esc(selected.name)+'</h2><div class="grid cafe-products">'+items+'</div>'+loadMoreButton('cafe');
   /* کافه فقط نمایش منو است؛ سفارش‌گیری تعریف نشده است */
 },
 async library(){
@@ -768,12 +798,16 @@ async library(){
   const pend=new Set((l.ok?l.d:[]).filter(x=>x.status==='pending').map(x=>x.book_id));
   const T=[['sale','فروش'],['loan','امانت کتاب'],['club','دورهمی هفتگی کتاب']];
   const requestForm='<div class="card"><h3>درخواست تهیه کتاب</h3><p>اگر کتاب موردنظرتان در فهرست نیست، درخواست خرید آن را ثبت کنید.</p><label>عنوان کتاب</label><input id="rt" placeholder="عنوان کتاب"><label>نویسنده یا ناشر</label><input id="ra" placeholder="اختیاری"><label>توضیحات</label><textarea id="rd" rows="2"></textarea><button class="btn" onclick="sendBookReq()">ثبت درخواست خرید</button></div>';
+  if(!cache.libraryMode){
+    $('main').innerHTML='<h2 class="admin-heading">کتابخانه سیمرغ</h2><p class="sub">برای ورود به فهرست کتاب‌ها، یکی از بخش‌های زیر را انتخاب کنید.</p><div class="grid library-entry-cards">'+T.map(([k,t])=>'<button class="card library-entry-card" onclick="cache.libraryMode=\''+k+'\';cache.bookCat=\'\';cache.bookSearch=\'\';go(\'library\',\''+k+'\')"><div class="ph">'+(k==='sale'?'📚':k==='loan'?'📖':'🤝')+'</div><h2>'+t+'</h2><b>ورود به بخش ←</b></button>').join('')+'</div>';
+    return;
+  }
   let body='';
   if(libTab==='sale'){
     const bookSearch=String(cache.bookSearch||'').trim().toLocaleLowerCase();
     const rows=cache.bookRows.filter(x=>(x.type==='sale'||x.type==='both')&&(!cache.bookCat||x.category===cache.bookCat)&&(!bookSearch||String(x.title||'').toLocaleLowerCase().includes(bookSearch)||String(x.author||'').toLocaleLowerCase().includes(bookSearch)));
     body=rows.map(x=>'<div class="card book-card">'+(x.image_url?'<img class="book-cover" src="'+esc(x.image_url)+'" alt="جلد '+esc(x.title)+'" loading="lazy">':'<div class="book-cover ph">📚</div>')+'<div style="flex:1"><h3>'+esc(x.title)+'</h3><p>'+esc(x.author||'')+'</p><p class="price">'+money(x.price)+'</p><button class="btn s" onclick="addCart(\'book\','+x.id+')">درخواست خرید</button><button class="btn o s" onclick="showBookDetails(\'sale\','+x.id+')">مشاهده جزئیات</button></div></div>').join('')||'<div class="empty">کتابی برای فروش ثبت نشده است</div>';
-    body+=requestForm;
+
   } else if(libTab==='loan'){
     const bookSearch=String(cache.bookSearch||'').trim().toLocaleLowerCase();
     const rows=cache.bookRows.filter(x=>(x.type==='loan'||x.type==='both')&&(!cache.bookCat||x.category===cache.bookCat)&&(!bookSearch||String(x.title||'').toLocaleLowerCase().includes(bookSearch)||String(x.author||'').toLocaleLowerCase().includes(bookSearch)));
@@ -786,7 +820,7 @@ async library(){
     const card=x=>'<div class="card book-card">'+(x.image_url?'<img class="book-cover" src="'+esc(x.image_url)+'" alt="جلد '+esc(x.title)+'" loading="lazy">':'<div class="book-cover ph">📚</div>')+'<div style="flex:1"><h3>'+esc(x.title)+'</h3><p>'+esc(x.author||'نامشخص')+'</p><p>'+(x.is_available?badge('موجود','ok'):badge('غیرموجود','no'))+'</p><button class="btn o s" onclick="showClubBookDetails(\''+x.id+'\')">مشاهده جزئیات</button></div></div>';
     body='<div class="sec">کتاب دورهمی</div>'+(current.map(card).join('')||'<div class="empty">کتابی برای دورهمی ثبت نشده است.</div>')+'<div class="sec">کتاب‌های معرفی‌شده</div>'+(recommended.map(card).join('')||'<div class="empty">هنوز کتاب معرفی‌شده‌ای ثبت نشده است.</div>');
   }
-  $('main').innerHTML='<div class="tabs">'+T.map(([k,t])=>'<button class="'+(k===libTab?'on':'')+'" onclick="cache.bookCat=\'\';cache.bookSearch=\'\';go(\'library\',\''+k+'\')">'+t+'</button>').join('')+'</div>'+(libTab!=='club'?'<div class="book-filter-panel"><label for="bookCategorySelect">موضوع کتاب</label><select id="bookCategorySelect" onchange="cache.bookCat=this.value;go(\'library\')"><option value="">همه موضوعات</option>'+cache.bookCats.map(c=>'<option value="'+esc(c.name)+'" '+(cache.bookCat===c.name?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select><label for="bookSearchInput">جست‌وجوی کتاب</label><input id="bookSearchInput" type="search" placeholder="عنوان یا نام نویسنده..." value="'+esc(cache.bookSearch||'')+'" oninput="cache.bookSearch=this.value;renderLibraryBookResults()"></div>':'')+body+(libTab==='sale'||libTab==='loan'?loadMoreButton('library'):'');
+  $('main').innerHTML='<button class="admin-back" onclick="cache.libraryMode=\'\';cache.bookCat=\'\';cache.bookSearch=\'\';go(\'library\')">← بازگشت به بخش‌های کتابخانه</button><h2 class="admin-heading">'+(T.find(x=>x[0]===libTab)?.[1]||'کتابخانه')+'</h2>'+(libTab!=='club'?'<div class="book-filter-panel book-filter-inline"><select id="bookCategorySelect" aria-label="انتخاب موضوع" onchange="cache.bookCat=this.value;go(\'library\')"><option value="">همه موضوعات</option>'+cache.bookCats.map(c=>'<option value="'+esc(c.name)+'" '+(cache.bookCat===c.name?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select><input id="bookSearchInput" type="search" aria-label="جست‌وجوی کتاب" placeholder="جست‌وجوی کتاب..." value="'+esc(cache.bookSearch||'')+'" oninput="cache.bookSearch=this.value;renderLibraryBookResults()"></div>':'')+body+(libTab==='sale'||libTab==='loan'?loadMoreButton('library'):'')+'<details class="compact-loyalty card library-requests"><summary><span>خدمات و درخواست‌ها</span><small>درخواست‌های مرتبط با کتابخانه</small></summary><div class="compact-loyalty-content"><details class="account-accordion nested"><summary class="account-accordion-summary"><span>درخواست جدید</span></summary><div class="account-accordion-content">'+requestForm+'</div></details><button class="btn o s" onclick="go(\'contact\')">ارتباط با مدیران کتابخانه</button></div></details>';
 },
 async events(){
   const result=pageCacheFresh('events')?{ok:true,d:cache.eventRows}:await api('/events?offset=0&limit='+PAGE_SIZE,{skipCache:true});
@@ -876,7 +910,7 @@ async account(){
   '<details class="account-accordion card"><summary class="account-accordion-summary"><span>سوابق و درخواست‌های من</span><small>کتابخانه، تراکنش‌ها و پرونده‌ها</small></summary><div class="account-accordion-content">'+
     '<details class="account-accordion nested"><summary class="account-accordion-summary"><span>کتابخانه</span><small>امانت‌ها و وضعیت تحویل</small></summary><div class="account-accordion-content">'+errBox(loans,'امانت‌ها')+errBox(extensions,'درخواست‌های تمدید')+loanGroup('امانت‌های دارای تأخیر',loanGroups.overdue)+loanGroup('نزدیک موعد تحویل',loanGroups.soon)+loanGroup('امانت‌های فعال',loanGroups.active)+'</div></details>'+
     '<details class="account-accordion nested"><summary class="account-accordion-summary"><span>تراکنش‌ها</span><small>سوابق امتیاز شما</small></summary><div class="account-accordion-content">'+errBox(points,'تراکنش‌های امتیاز')+'<div class="sec">تراکنش‌های اخیر</div>'+((points.data||[]).map(x=>'<div class="row card"><span>'+esc(x.description||x.reason_code)+'</span><b style="color:'+(x.points_delta<0?'var(--bad)':'var(--ok)')+'">'+(x.points_delta>0?'+':'')+fa(x.points_delta)+'</b></div>').join("")||'<div class="empty">هنوز تراکنش امتیازی ندارید</div>')+'</div></details>'+
-    '<details class="account-accordion nested"><summary class="account-accordion-summary"><span>پرونده‌ها</span><small>پیام‌ها و وضعیت پرونده‌های شما</small></summary><div class="account-accordion-content">'+errBox(cases,'پرونده‌ها')+((cases.data||[]).map(x=>'<div class="card"><div class="row"><b>'+esc(x.title||'پرونده دیرکرد امانت')+'</b>'+badge(({pending_review:'در انتظار بررسی مدیر',awaiting_member:'در انتظار اقدام شما',member_responded:'پاسخ ثبت شده',pending_confirmation:'در انتظار تأیید مدیر',settled:'تعیین تکلیف و بسته شده',cancelled:'لغو شده'})[x.status]||x.status)+'</div>'+(x.admin_decision?'<p>'+esc(x.admin_decision)+'</p>':'')+(x.admin_message?'<p>پیام مدیر: '+esc(x.admin_message)+'</p>':'')+(x.due_at?'<p>مهلت اقدام: '+when(x.due_at)+'</p>':'')+((x.settlements||[]).map(z=>'<p>• '+esc(({cash:'پرداخت نقدی',compensatory_activity:'فعالیت جبرانی',damage_compensation:'جبران خسارت',membership_deduction:'کسر امتیاز عضویت',spendable_deduction:'کسر اعتبار قابل‌مصرف',other:'روش دیگر'})[z.settlement_type]||z.settlement_type)+(z.amount?' · '+fa(z.amount)+' تومان':'')+(z.points_amount?' · '+fa(z.points_amount)+' امتیاز':'')+(z.description?' · '+esc(z.description):'')+'</p>').join(''))+(x.member_message?'<p>پاسخ شما: '+esc(x.member_message)+'</p>':'')+(x.status==='awaiting_member'?'<label>پاسخ یا توضیح شما</label><textarea id="penalty_reply_'+x.id+'" rows="2" placeholder="اقدام انجام‌شده یا توضیح خود را بنویسید"></textarea><button class="btn s" onclick="respondPenaltyCase(\''+x.id+'\')">ارسال پاسخ به مدیر</button>':'')+'</div>').join('')||'<div class="empty">پرونده‌ای برای شما ثبت نشده است.</div>')+'</div></details>'+
+    '<details class="account-accordion nested"><summary class="account-accordion-summary"><span>پرونده‌ها</span><small>پیام‌ها و وضعیت پرونده‌های شما</small></summary><div class="account-accordion-content">'+errBox(cases,'پرونده‌ها')+'<button class="btn o s" onclick="go(\'contact\')">ارتباط با مدیران</button>'+((cases.data||[]).map(x=>'<div class="card"><div class="row"><b>'+esc(x.title||'پرونده دیرکرد امانت')+'</b>'+badge(({pending_review:'در انتظار بررسی مدیر',awaiting_member:'در انتظار اقدام شما',member_responded:'پاسخ ثبت شده',pending_confirmation:'در انتظار تأیید مدیر',settled:'تعیین تکلیف و بسته شده',cancelled:'لغو شده'})[x.status]||x.status)+'</div>'+(x.admin_decision?'<p>'+esc(x.admin_decision)+'</p>':'')+(x.admin_message?'<p>پیام مدیر: '+esc(x.admin_message)+'</p>':'')+(x.due_at?'<p>مهلت اقدام: '+when(x.due_at)+'</p>':'')+((x.settlements||[]).map(z=>'<p>• '+esc(({cash:'پرداخت نقدی',compensatory_activity:'فعالیت جبرانی',damage_compensation:'جبران خسارت',membership_deduction:'کسر امتیاز عضویت',spendable_deduction:'کسر اعتبار قابل‌مصرف',other:'روش دیگر'})[z.settlement_type]||z.settlement_type)+(z.amount?' · '+fa(z.amount)+' تومان':'')+(z.points_amount?' · '+fa(z.points_amount)+' امتیاز':'')+(z.description?' · '+esc(z.description):'')+'</p>').join(''))+(x.member_message?'<p>پاسخ شما: '+esc(x.member_message)+'</p>':'')+(x.status==='awaiting_member'?'<label>پاسخ یا توضیح شما</label><textarea id="penalty_reply_'+x.id+'" rows="2" placeholder="اقدام انجام‌شده یا توضیح خود را بنویسید"></textarea><button class="btn s" onclick="respondPenaltyCase(\''+x.id+'\')">ارسال پاسخ به مدیر</button>':'')+'</div>').join('')||'<div class="empty">پرونده‌ای برای شما ثبت نشده است.</div>')+'</div></details>'+
   '</div></details>'+
   '<details class="account-accordion card"><summary class="account-accordion-summary"><span>تنظیمات حساب</span><small>تغییر مشخصات، امنیت و اعلان‌ها</small></summary><div class="account-accordion-content">'+
     '<button class="btn o" onclick="editProfile()">تغییر نام و مشخصات حساب</button>'+
@@ -1338,7 +1372,10 @@ async function renderModuleLoyaltyForPage(p){
  const rr=(r.data||[]).map(x=>'<div class="card compact-loyalty-item"><b>'+esc(x.title)+'</b><p>'+esc(x.description||'')+'</p><span>'+fa(x.points_cost)+' امتیاز</span><button class="btn s" '+(!U||x.stock_quantity===0?'disabled':'')+' onclick="redeemReward(\''+x.id+'\')">دریافت خدمت</button></div>').join('')||'<div class="empty">خدمتی ثبت نشده است.</div>';
  const st={pending:'در انتظار تأیید',approved:'تأیید شده',rejected:'رد شده'};
  const hh=(h.data||[]).map(x=>'<div class="card compact-loyalty-item">'+esc(x.activity_title)+' · '+badge(st[x.status]||x.status)+'<p>'+fa(x.points)+' امتیاز · '+when(x.created_at)+'</p></div>').join('')||'<div class="empty">درخواستی ثبت نشده است.</div>';
- content.append(make('فعالیت‌های امتیازآور',aa),make('خدمات قابل دریافت',rr),make('درخواست‌های من',hh));box.appendChild(content);$('main').appendChild(box);
+ content.append(make('فعالیت‌های امتیازآور',aa),make('خدمات قابل دریافت',rr),make('درخواست‌های من',hh));
+ const contactSection=({library:'library',forum:'forum',events:'events',cafe:'cafe',art:'store'})[k];
+ const letter=document.createElement('button');letter.className='btn o s';letter.textContent='ارسال نامه برای مدیر '+LOYALTY_MODULES[k];letter.onclick=()=>openContactForm(contactSection);content.appendChild(letter);
+ box.appendChild(content);$('main').appendChild(box);
 }
 async function requestModulePointActivity(id,k){if(!U)return requireLogin();const note=$('mod_note_'+id)?.value?.trim()||null;if(!confirm('درخواست انجام فعالیت برای مدیر همین بخش ثبت شود؟'))return;const {error}=await sb.rpc('submit_module_point_activity_request',{p_rule_id:String(id),p_module_key:k,p_member_note:note});if(error)return toast(error.message);toast('درخواست ثبت شد');go(page,undefined,true)}
 async function renderModuleLoyaltyAdmin(k){
@@ -1377,9 +1414,10 @@ async function renderContactPage(){
  const faqs=[['چطور درخواست ثبت کنم؟','پس از ورود به حساب، موضوع و بخش مرتبط را انتخاب و پیام خود را ثبت کنید.'],['چطور پاسخ مدیر را ببینم؟','از گفت‌وگوهای من وارد پرونده شوید؛ پاسخ‌ها و وضعیت همان‌جا نمایش داده می‌شود.'],['چه کسی درخواست را می‌بیند؟','فقط مدیر مسئول و مدیر ارشد به پرونده دسترسی دارند. شکایت از مدیران به مدیر ارشد ارجاع می‌شود.'],['امکان پیوست تصویر وجود دارد؟','بله؛ یک تصویر JPG، PNG یا WEBP تا ۵ مگابایت قابل ارسال است.']];
  $('main').innerHTML='<h2 class="admin-heading">ارتباط با مدیران</h2><p class="sub">درخواست‌ها خصوصی هستند و فقط بر اساس بخش انتخاب‌شده به مدیر مسئول همان بخش ارجاع می‌شوند؛ موضوع درخواست صرفاً برای دسته‌بندی و پیگیری است.</p><button class="menu" onclick="openContactForm()">✉️ <span>ارسال درخواست جدید</span>‹</button><div class="sec">حوزه‌های ارتباطی</div><div class="card"><p>کتابخانه، تالار، رویدادها، کافه، فروشگاه، حساب کاربری، رسانه و مدیریت ارشد</p><p>مدیر ارشد برای هر بخش یک مسئول تعیین می‌کند و همه درخواست‌های آن بخش، مستقل از موضوع، به همان مدیر ارجاع می‌شوند. در صورت نبود مسئول مشخص، پرونده در صف بررسی مدیر ارشد قرار می‌گیرد.</p></div><div class="sec">سؤالات متداول</div>'+faqs.map(x=>'<details class="card"><summary style="font-weight:800;cursor:pointer">'+x[0]+'</summary><p style="margin-top:8px">'+x[1]+'</p></details>').join('')+'<div class="sec">گفت‌وگوهای من</div>'+(!U?'<div class="card"><p>برای ارسال پیام و پیگیری پرونده‌ها وارد حساب شوید.</p><button class="btn" onclick="requireLogin()">ورود یا ثبت‌نام</button></div>':((rows||[]).map(x=>'<button class="card" style="width:100%;text-align:right" onclick="openContactThread(\''+x.id+'\',false)"><div class="row"><b>'+esc(x.title)+'</b>'+contactBadge(x.status)+'</div><p>کد پیگیری: '+esc(x.tracking_code)+'</p><p>'+esc(CONTACT_TOPICS[x.topic_key])+' · '+esc(CONTACT_SECTIONS[x.section_key])+' · '+when(x.updated_at)+'</p></button>').join('')||'<div class="empty">هنوز پرونده‌ای ثبت نکرده‌اید.</div>'));
 }
-function openContactForm(){
+function openContactForm(sectionKey){
  if(!requireLogin())return;
  openM('<h2 class="admin-heading">ثبت درخواست جدید</h2><label>موضوع</label><select id="ctTopic">'+Object.entries(CONTACT_TOPICS).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select><label>بخش مرتبط</label><select id="ctSection">'+Object.entries(CONTACT_SECTIONS).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select><label>عنوان</label><input id="ctTitle" maxlength="160"><label>متن پیام</label><textarea id="ctBody" rows="5" maxlength="6000"></textarea><label>تصویر پیوست (اختیاری، حداکثر ۵ مگابایت)</label><input id="ctFile" type="file" accept="image/jpeg,image/png,image/webp"><button class="btn" onclick="submitContactRequest()">ثبت درخواست</button><button class="btn o" onclick="closeM()">انصراف</button>');
+ if(sectionKey&&CONTACT_SECTIONS[sectionKey])$('ctSection').value=sectionKey;
 }
 async function uploadContactFile(id,file){
  if(!file)return [];
